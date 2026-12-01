@@ -228,7 +228,7 @@
   /* ---------- render ---------- */
   /* Botões por operadora (contagem respeita PF/PJ e situação) */
   function renderOpChips() {
-    var box = $('opchips'), cur = $('f-op').value, tipo = $('f-tipo').value, st = $('f-status').value;
+    var box = $('opchips'), cur = $('f-op').value, tipo = $('f-tipo').value, st = state.view === 'rec' ? '' : $('f-status').value;
     var base = state.contratos.filter(function (c) { return (!tipo || c.tipoPessoa === tipo) && (!st || c.status === st); });
     var counts = {};
     base.forEach(function (c) { var o = c.operadora || 'Sem operadora'; counts[o] = (counts[o] || 0) + 1; });
@@ -247,8 +247,111 @@
     ops.forEach(function (o) { chip(o, o, counts[o]); });
   }
 
+  /* ---------- abas: Previsão | Recebido no ano ---------- */
+  state.view = 'prev';
+  try { if (localStorage.getItem('fr_fin_view') === 'rec') state.view = 'rec'; } catch (e) { /* ok */ }
+  function applyView() {
+    document.querySelectorAll('.vtabs__btn').forEach(function (b) { b.classList.toggle('is-on', b.dataset.v === state.view); b.setAttribute('aria-selected', b.dataset.v === state.view ? 'true' : 'false'); });
+    document.querySelectorAll('.only-prev').forEach(function (e) { e.hidden = state.view !== 'prev'; });
+    document.querySelectorAll('.only-rec').forEach(function (e) { e.hidden = state.view !== 'rec'; });
+    if (state.view === 'prev') $('warn').hidden = true;
+  }
+  document.querySelectorAll('.vtabs__btn').forEach(function (b) {
+    b.addEventListener('click', function () {
+      state.view = b.dataset.v;
+      try { localStorage.setItem('fr_fin_view', state.view); } catch (e) { /* ok */ }
+      applyView(); render();
+    });
+  });
+  $('rec-year').addEventListener('input', function () { render(); });
+
+  function recYears() {
+    var ys = {}; ys[Math.floor(nowIdx() / 12)] = 1;
+    state.contratos.forEach(function (c) { Object.keys(c.pagamentos || {}).forEach(function (k) { if ((c.pagamentos[k] || {}).recebido) ys[k.slice(0, 4)] = 1; }); });
+    return Object.keys(ys).map(Number).sort(function (a, b) { return b - a; });
+  }
+  function renderRec() {
+    var sel = $('rec-year');
+    var ys = recYears(), cur = Number(sel.value) || Math.floor(nowIdx() / 12);
+    if (sel.options.length !== ys.length) {
+      sel.textContent = '';
+      ys.forEach(function (y) { sel.appendChild(el('option', { value: String(y), text: 'Ano ' + y })); });
+    }
+    sel.value = String(ys.indexOf(cur) !== -1 ? cur : ys[0]); var Y = Number(sel.value);
+    var q = $('q').value.trim(), tipo = $('f-tipo').value, op = $('f-op').value;
+    var list = state.contratos.filter(function (c) { return (!tipo || c.tipoPessoa === tipo) && (!op || c.operadora === op) && (!q || matches(c, q)); });
+    var ms = []; for (var m = 0; m < 12; m++) ms.push(Y * 12 + m);
+    var byOp = {}, rows = [];
+    var totals = ms.map(function (mi) { return { mi: mi, cp: 0, cv: 0, ct: 0, rec: 0, t: 0, p: 0, v: 0, past: true }; });
+    list.forEach(function (c) {
+      var row = { c: c, m: ms.map(function () { return 0; }), tot: 0 };
+      ms.forEach(function (mi, i) {
+        var pg = c.pagamentos && c.pagamentos[ymOf(mi)];
+        if (!pg || !pg.recebido) return;
+        var a = amountAt(c, mi), v = pg.valor != null ? pg.valor : (a ? a.v : 0);
+        if (a && a.kind === 'p') totals[i].cp += v; else totals[i].cv += v;
+        totals[i].ct += v; totals[i].rec += v; totals[i].t += v;
+        row.m[i] += v; row.tot += v;
+        var o = c.operadora || 'Sem operadora';
+        byOp[o] = byOp[o] || { m: ms.map(function () { return 0; }), tot: 0, n: {} };
+        byOp[o].m[i] += v; byOp[o].tot += v; byOp[o].n[c.id] = 1;
+      });
+      if (row.tot > 0) rows.push(row);
+    });
+    var total = totals.reduce(function (s, t) { return s + t.ct; }, 0);
+    var tp = totals.reduce(function (s, t) { return s + t.cp; }, 0), tv = totals.reduce(function (s, t) { return s + t.cv; }, 0);
+    var withData = totals.filter(function (t) { return t.ct > 0; });
+    var best = withData.slice().sort(function (a, b) { return b.ct - a.ct; })[0];
+    var items = [
+      [money(total), 'Total recebido em ' + Y],
+      [money(withData.length ? total / withData.length : 0), 'Média por mês (' + withData.length + ' meses)'],
+      [best ? money(best.ct) : '—', best ? 'Melhor mês: ' + labelOf(best.mi) : 'Melhor mês'],
+      [money(tp), 'Parcelas iniciais'],
+      [money(tv), 'Vitalício'],
+      [String(rows.length), 'Contratos que pagaram']
+    ];
+    var ul = $('rec-kpis'); ul.textContent = '';
+    items.forEach(function (it) { ul.appendChild(el('li', null, [el('strong', { text: it[0] }), el('span', { text: it[1] })])); });
+    $('rec-title').textContent = 'Recebido por mês em ' + Y + (op ? ' · ' + op : '');
+    renderChart(totals, { box: $('rec-chart'), tip: $('rec-tip'), noNow: true });
+    function table(tb, head, data, firstCol) {
+      tb.textContent = '';
+      var hr = el('tr', null, [el('th', { class: 'c-name', text: head })]);
+      ms.forEach(function (mi) { hr.appendChild(el('th', { text: labelOf(mi) })); });
+      hr.appendChild(el('th', { class: 'c-tot', text: 'Total' }));
+      tb.appendChild(el('thead', null, [hr]));
+      var body = el('tbody');
+      data.forEach(function (d) {
+        var tr = el('tr', null, [firstCol(d)]);
+        d.m.forEach(function (v) { tr.appendChild(el('td', { class: v ? '' : 'dash', text: v ? money(v) : '—' })); });
+        tr.appendChild(el('td', { class: 'c-tot', text: money(d.tot) }));
+        body.appendChild(tr);
+      });
+      tb.appendChild(body);
+      var fr = el('tr', null, [el('td', { class: 'c-name', text: 'Total' })]);
+      totals.forEach(function (t) { fr.appendChild(el('td', { text: t.ct ? money(t.ct) : '—' })); });
+      fr.appendChild(el('td', { class: 'c-tot', text: money(total) }));
+      tb.appendChild(el('tfoot', null, [fr]));
+    }
+    var ops = Object.keys(byOp).map(function (o) { return { o: o, m: byOp[o].m, tot: byOp[o].tot, n: Object.keys(byOp[o].n).length }; }).sort(function (a, b) { return b.tot - a.tot; });
+    table($('rec-ops'), 'Operadora', ops, function (d) {
+      var b = el('button', { type: 'button', class: 'cname', text: d.o });
+      b.addEventListener('click', function () { var s = $('f-op'); if (!Array.prototype.some.call(s.options, function (x) { return x.value === d.o; })) s.appendChild(el('option', { value: d.o, text: d.o })); s.value = d.o; render(); });
+      return el('td', { class: 'c-name' }, [b, el('span', { class: 'cmeta', text: d.n + ' contrato(s) · ' + (total ? Math.round(d.tot / total * 100) : 0) + '% do total' })]);
+    });
+    rows.sort(function (a, b) { return b.tot - a.tot; });
+    $('rec-ctr-n').textContent = rows.length + ' contrato(s)';
+    table($('rec-ctr'), 'Contrato', rows, function (d) {
+      var b = el('button', { type: 'button', class: 'cname', text: d.c.nome });
+      b.addEventListener('click', function () { openContract(d.c); });
+      return el('td', { class: 'c-name' }, [el('span', { class: 'badge badge--' + d.c.tipoPessoa, text: d.c.tipoPessoa }), d.c.status === 'cancelado' ? el('span', { class: 'badge badge--x', text: 'cancelado' }) : null, b, el('span', { class: 'cmeta', text: d.c.operadora })]);
+    });
+  }
+
   function render() {
+    applyView();
     renderOpChips();
+    if (state.view === 'rec') { renderBdays(); renderRec(); return; }
     var opSel = $('f-op').value;
     $('chart-title').textContent = 'Previsão de comissões por mês' + (opSel ? ' · ' + opSel : '');
     var list = filtered(), ms = months();
@@ -340,8 +443,9 @@
     var p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p;
     return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
   }
-  function renderChart(totals) {
-    var box = $('chart'); box.textContent = '';
+  function renderChart(totals, opts) {
+    opts = opts || {};
+    var box = opts.box || $('chart'), tipEl = opts.tip || $('tip'); box.textContent = '';
     var W = box.clientWidth || 800, H = box.clientHeight || 280, L = 64, R = 8, T = 22, B = 26;
     var max = niceMax(Math.max.apply(null, totals.map(function (t) { return t.ct; }).concat([0])));
     var s = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, preserveAspectRatio: 'none' });
@@ -355,7 +459,7 @@
     var n0 = nowIdx(), maxI = -1, maxV = 0;
     totals.forEach(function (t, i) { if (t.ct > maxV) { maxV = t.ct; maxI = i; } });
     var nowPos = -1; totals.forEach(function (t, i) { if (t.mi === n0) nowPos = i; });
-    if (nowPos > 0) {
+    if (!opts.noNow && nowPos > 0) {
       var dx = L + band * nowPos;
       s.appendChild(svg('line', { x1: dx, x2: dx, y1: T - 12, y2: T + ih, class: 'nowline' }));
       var tr1 = svg('text', { x: dx - 6, y: T - 4, 'text-anchor': 'end', class: 'ax seg' }); tr1.textContent = 'Recebido'; s.appendChild(tr1);
@@ -374,16 +478,16 @@
         var vl = svg('text', { x: cx, y: y(t.ct) - 6, 'text-anchor': 'middle', class: 'val' }); vl.textContent = moneyShort(t.ct); s.appendChild(vl);
       }
       var hit = svg('rect', { x: L + band * i, y: T, width: band, height: ih, class: 'hit' });
-      hit.addEventListener('mouseenter', function (e) { showTip(t, cx, hit); });
+      hit.addEventListener('mouseenter', function (e) { showTip(t, cx, hit, box, tipEl); });
       hit.addEventListener('mouseleave', hideTip);
       s.appendChild(hit);
     });
     box.appendChild(s);
   }
-  function showTip(t, cx, hit) {
+  function showTip(t, cx, hit, box, tip) {
     document.querySelectorAll('.chart .hit').forEach(function (h) { h.classList.remove('is-on'); });
     hit.classList.add('is-on');
-    var tip = $('tip'); tip.textContent = '';
+    tip.textContent = '';
     tip.appendChild(el('strong', { text: labelOf(t.mi) + (t.past ? ' · recebido' : ' · previsão') }));
     [['p', 'Parcelas iniciais', t.cp], ['v', 'Vitalício', t.cv]].forEach(function (r) {
       tip.appendChild(el('div', { class: 'row' }, [el('span', null, [el('i', { class: 'sw sw--' + r[0] }), r[1]]), el('span', { text: money(r[2]) })]));
@@ -392,13 +496,13 @@
     if (!t.past && t.rec) tip.appendChild(el('div', { class: 'row' }, [el('span', { text: 'Já recebido' }), el('span', { text: money(t.rec) })]));
     if (t.past && Math.abs(t.t - t.rec) > 0.01) tip.appendChild(el('div', { class: 'row' }, [el('span', { text: 'Previsto pela regra' }), el('span', { text: money(t.t) })]));
     tip.hidden = false;
-    var box = $('chart'), panel = box.parentElement;
+    var panel = box.parentElement;
     var bx = box.offsetLeft + (cx / (box.clientWidth || 1)) * box.clientWidth;
     var left = Math.min(Math.max(bx - tip.offsetWidth / 2, 8), panel.clientWidth - tip.offsetWidth - 8);
     tip.style.left = left + 'px'; tip.style.top = (box.offsetTop + 4) + 'px';
   }
   function hideTip() {
-    $('tip').hidden = true;
+    $('tip').hidden = true; $('rec-tip').hidden = true;
     document.querySelectorAll('.chart .hit').forEach(function (h) { h.classList.remove('is-on'); });
   }
 

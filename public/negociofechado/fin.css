@@ -146,3 +146,12 @@ table.rules td:nth-child(4) { width: 110px; }
 .chart .nowline { stroke: var(--muted); stroke-width: 1; }
 .chart .seg { font-weight: 700; }
 .sw--fc { background: linear-gradient(90deg, rgba(232, 89, 12, .55) 50%, rgba(35, 126, 243, .55) 50%); }
+
+/* Abas Previsão | Recebido */
+.vtabs { display: inline-flex; gap: 4px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 4px; margin-bottom: 14px; }
+.vtabs__btn { border: 0; background: none; font: inherit; font-weight: 800; color: var(--muted); padding: 9px 18px; border-radius: 10px; cursor: pointer; }
+.vtabs__btn.is-on { background: var(--brand); color: #fff; }
+.panel__head--pad { padding: 14px 16px 4px; display: flex; justify-content: space-between; align-items: baseline; }
+.panel__head--pad h2 { margin: 0; font-size: 1.05rem; color: var(--brand); }
+table.fin.rec td.dash { color: #C2CAD6; }
+table.fin .c-tot { font-weight: 800; background: #FAFCFE; }

@@ -7,7 +7,7 @@
   <title>Negócio Fechado · Futura Rio</title>
   <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/admin/admin.css?v=2026-11-26f">
-  <link rel="stylesheet" href="/negociofechado/fin.css?v=2026-12-01d">
+  <link rel="stylesheet" href="/negociofechado/fin.css?v=2026-12-01e">
 </head>
 <body>
 
@@ -35,6 +35,10 @@
   </header>
 
   <main class="main">
+    <nav class="vtabs" role="tablist" aria-label="Visões">
+      <button type="button" class="vtabs__btn is-on" data-v="prev" role="tab">📈 Previsão</button>
+      <button type="button" class="vtabs__btn" data-v="rec" role="tab">💰 Recebido no ano</button>
+    </nav>
     <div class="search">
       <span class="search__ico" aria-hidden="true">🔎</span>
       <input type="search" id="q" placeholder="Buscar contrato: cliente, pessoa do plano, telefone ou operadora…" autocomplete="off" aria-label="Buscar contrato">
@@ -42,7 +46,8 @@
       <ul class="sug" id="q-sug" hidden></ul>
     </div>
     <div class="bday" id="bday" hidden></div>
-    <ul class="kpis" id="kpis"></ul>
+    <ul class="kpis only-prev" id="kpis"></ul>
+    <ul class="kpis only-rec" id="rec-kpis" hidden></ul>
 
     <div class="filters">
       <select id="f-tipo" aria-label="Tipo de cliente">
@@ -51,18 +56,18 @@
         <option value="PF">Somente PF</option>
       </select>
       <select id="f-op" aria-label="Operadora"><option value="">Todas as operadoras</option></select>
-      <select id="f-status" aria-label="Situação">
+      <select id="rec-year" class="only-rec" aria-label="Ano" hidden></select>
+      <select id="f-status" class="only-prev" aria-label="Situação">
         <option value="ativo">Contratos ativos</option>
         <option value="">Ativos e cancelados</option>
         <option value="cancelado">Somente cancelados</option>
       </select>
-      <select id="f-from" aria-label="A partir de">
-        <option value="y2026">Desde jan/2026</option>
+      <select id="f-from" class="only-prev" aria-label="A partir de">
         <option value="0">A partir deste mês</option>
         <option value="-3">Incluir 3 meses anteriores</option>
         <option value="-6">Incluir 6 meses anteriores</option>
       </select>
-      <select id="f-horizon" aria-label="Horizonte">
+      <select id="f-horizon" class="only-prev" aria-label="Horizonte">
         <option value="12">12 meses</option>
         <option value="6">6 meses</option>
         <option value="24">24 meses</option>
@@ -71,11 +76,11 @@
 
     <div class="opchips" id="opchips" role="toolbar" aria-label="Filtrar por operadora"></div>
 
-    <section class="panel">
+    <section class="panel only-prev">
       <div class="panel__head">
         <div>
           <h2 id="chart-title">Previsão de comissões por mês</h2>
-          <p class="muted">Meses passados: o que foi <strong>recebido</strong>. Mês atual e futuros: a <strong>previsão</strong> pelas regras de comissão.</p>
+          <p class="muted">Mês atual e seguintes: a <strong>previsão</strong> pelas regras de comissão (barras claras). O que já entrou fica na aba <strong>Recebido no ano</strong>.</p>
         </div>
         <ul class="legend" aria-label="Legenda">
           <li><span class="sw sw--p"></span>Parcelas iniciais</li>
@@ -87,15 +92,39 @@
       <div class="tip" id="tip" hidden></div>
     </section>
 
-    <div class="warn" id="warn" hidden></div>
+    <div class="warn only-prev" id="warn" hidden></div>
 
-    <section class="panel panel--flush">
+    <section class="panel panel--flush only-prev">
       <div class="table-wrap fin-wrap">
         <table class="fin" id="fin-table"></table>
       </div>
       <p class="empty" id="empty" hidden>Nenhum contrato ainda. Quando um lead for para “Negócio fechado” no CRM, ele aparece aqui automaticamente, ou cadastre em “+ Contrato”.</p>
     </section>
-    <p class="muted small-note"><strong>Clique em qualquer mês</strong> para escolher o que ele é (<strong>P1, P2, P3, P4…</strong>, <strong>Vitalício</strong> ou <strong>Nada</strong>) e o valor. Parcela: o valor vale só naquele mês (vazio = regra); colocar a P1 num mês muda a vigência e as seguintes acompanham. <strong>Vitalício:</strong> vale daquele mês em diante e os anteriores não mudam. <strong>✓</strong> marca o recebimento. <strong>✎</strong> = valor editado. A parcela 1 é prevista no mês da vigência. No vitalício, os pagamentos param no mês do cancelamento.</p>
+    <!-- RECEBIDO NO ANO -->
+    <section class="panel only-rec" hidden>
+      <div class="panel__head">
+        <div>
+          <h2 id="rec-title">Recebido por mês</h2>
+          <p class="muted">Comissões brutas marcadas como recebidas (✓), separadas em parcelas iniciais e vitalício.</p>
+        </div>
+        <ul class="legend" aria-label="Legenda">
+          <li><span class="sw sw--p"></span>Parcelas iniciais</li>
+          <li><span class="sw sw--v"></span>Vitalício</li>
+        </ul>
+      </div>
+      <div class="chart" id="rec-chart" role="img" aria-label="Gráfico de barras com o valor recebido por mês"></div>
+      <div class="tip" id="rec-tip" hidden></div>
+    </section>
+    <section class="panel panel--flush only-rec" hidden>
+      <div class="panel__head panel__head--pad"><h2>Por operadora</h2></div>
+      <div class="table-wrap fin-wrap"><table class="fin rec" id="rec-ops"></table></div>
+    </section>
+    <section class="panel panel--flush only-rec" hidden>
+      <div class="panel__head panel__head--pad"><h2>Por contrato</h2><span class="muted" id="rec-ctr-n"></span></div>
+      <div class="table-wrap fin-wrap"><table class="fin rec" id="rec-ctr"></table></div>
+    </section>
+
+    <p class="muted small-note only-prev"><strong>Clique em qualquer mês</strong> para escolher o que ele é (<strong>P1, P2, P3, P4…</strong>, <strong>Vitalício</strong> ou <strong>Nada</strong>) e o valor. Parcela: o valor vale só naquele mês (vazio = regra); colocar a P1 num mês muda a vigência e as seguintes acompanham. <strong>Vitalício:</strong> vale daquele mês em diante e os anteriores não mudam. <strong>✓</strong> marca o recebimento. <strong>✎</strong> = valor editado. A parcela 1 é prevista no mês da vigência. No vitalício, os pagamentos param no mês do cancelamento.</p>
   </main>
 </div>
 
@@ -183,6 +212,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="/admin/benef.js?v=2026-11-26f" defer></script>
-<script src="/negociofechado/fin.js?v=2026-12-01d" defer></script>
+<script src="/negociofechado/fin.js?v=2026-12-01e" defer></script>
 </body>
 </html>
