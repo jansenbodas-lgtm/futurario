@@ -51,7 +51,7 @@
     return isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : 0;
   }
   function pct(n) { return String(n).replace('.', ','); }
-  function ruleText(r) { return r.parcelas.map(pct).join('/') + '%' + (r.vitalicio ? ' + ' + pct(r.vitalicio) + '% vitalício' : ''); }
+  function ruleText(r) { return r.parcelas.map(pct).join('/') + '%' + (r.vitalicio ? ' + ' + pct(r.vitalicio) + '% vitalício' + (r.vitalicioMeses ? ' por ' + r.vitalicioMeses + ' meses' : '') : ''); }
   function brDate(iso) { if (!iso) return ''; var p = iso.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
 
   /* ---------- meses ---------- */
@@ -87,7 +87,10 @@
     }
     var last = total ? Math.max.apply(null, Object.keys(m).map(function (k) { return m[k]; })) : idxOf(c.vigencia) - 1;
     while (pv[ymOf(last + 1)] != null && byMonth[last + 1] == null) { total++; m[total] = last + 1; byMonth[last + 1] = total; last++; }
-    return { total: total, N: N, r: r, m: m, byMonth: byMonth, vitStart: last + 1 };
+    var vitEnd = Infinity;
+    if (c.vitalicioAte) vitEnd = idxOf(c.vitalicioAte);
+    else if (r && r.vitalicioMeses) vitEnd = last + r.vitalicioMeses;
+    return { total: total, N: N, r: r, m: m, byMonth: byMonth, vitStart: last + 1, vitEnd: vitEnd };
   }
   /** Valor do vitalício num mês: última alteração manual até o mês, senão regra (valor × %) */
   function vitAt(c, mi) {
@@ -112,7 +115,7 @@
       if (regra != null) return { v: regra, kind: 'p', n: n };
       return { v: 0, kind: 'p', n: n, missing: true, extra: p == null };
     }
-    if (mi >= s.vitStart) {
+    if (mi >= s.vitStart && mi <= s.vitEnd) {
       var vt = vitAt(c, mi);
       return vt && vt.v > 0 ? { v: vt.v, kind: 'v', manual: vt.manual } : null;
     }
@@ -393,7 +396,8 @@
       var nm = el('button', { type: 'button', class: 'cname', text: c.nome });
       nm.addEventListener('click', function () { openContract(c); });
       var r = ruleOf(c), prob = problemOf(c);
-      var meta = [c.operadora || 'Operadora?', c.produto].filter(Boolean).join(' · ') + ' — ' + (c.valor ? money(c.valor) + '/mês' : 'valor?') + ' · vig. ' + (c.vigencia ? brDate(c.vigencia) : '?');
+      var sc = sched(c);
+      var meta = [c.operadora || 'Operadora?', c.produto].filter(Boolean).join(' · ') + ' — ' + (c.valor ? money(c.valor) + '/mês' : 'valor?') + ' · vig. ' + (c.vigencia ? brDate(c.vigencia) : '?') + (sc && isFinite(sc.vitEnd) ? ' · vitalício até ' + labelOf(sc.vitEnd) : '');
       var first = el('td', { class: 'c-name' }, [
         el('span', { class: 'badge badge--' + c.tipoPessoa, text: c.tipoPessoa }),
         c.status === 'cancelado' ? el('span', { class: 'badge badge--x', text: 'cancelado' }) : null,
@@ -434,7 +438,7 @@
   /** Mês está na fase de vitalício (depois da última parcela, contrato ativo naquele mês)? */
   function isVitMonth(c, mi) {
     var s = sched(c);
-    if (!s || mi < s.vitStart || s.byMonth[mi]) return false;
+    if (!s || mi < s.vitStart || mi > s.vitEnd || s.byMonth[mi]) return false;
     if (c.status === 'cancelado' && c.canceladoEm && mi >= idxOf(c.canceladoEm)) return false;
     return true;
   }
@@ -577,6 +581,7 @@
     f.tipoPessoa.value = (c && c.tipoPessoa) || 'PJ';
     state.benefEd = window.FRBenef.editor($('c-benef'), (c && c.beneficiarios) || []);
     vitEditor((c && c.vitalicioAjustes) || []);
+    $('c-vit-ate').value = (c && c.vitalicioAte) || '';
     if (c && c.operadora && !Array.prototype.some.call(f.operadora.options, function (o) { return o.value === c.operadora; })) {
       f.operadora.appendChild(el('option', { value: c.operadora, text: c.operadora }));
     }
@@ -594,6 +599,7 @@
       produto: f.produto.value.trim(), vidas: f.vidas.value.trim(), valor: parseBRL(f.valor.value), vigencia: f.vigencia.value,
       beneficiarios: state.benefEd ? state.benefEd.get() : [],
       vitalicioAjustes: vitGet(),
+      vitalicioAte: $('c-vit-ate').value,
       status: f.status.value, canceladoEm: f.status.value === 'cancelado' ? f.canceladoEm.value : '', notas: f.notas.value };
   }
   function preview() {
@@ -678,14 +684,16 @@
       var r = draft[state.rulesTab][op] || { parcelas: [], vitalicio: 0 };
       var ip = el('input', { value: r.parcelas.map(pct).join('; '), placeholder: 'ex.: 100, 100, 100', 'aria-label': 'Parcelas ' + op });
       var iv = el('input', { value: r.vitalicio ? String(r.vitalicio).replace('.', ',') : '', placeholder: '0', inputmode: 'decimal', 'aria-label': 'Vitalício ' + op });
+      var im = el('input', { value: r.vitalicioMeses ? String(r.vitalicioMeses) : '', placeholder: 'sempre', inputmode: 'numeric', 'aria-label': 'Meses de vitalício ' + op });
       function upd() {
         var parc = ip.value.split(ip.value.indexOf(';') !== -1 ? /\s*;\s*/ : /[,\s]+/).map(function (x) { return parseFloat(x.replace(',', '.')); }).filter(function (n) { return isFinite(n) && n >= 0; });
         var vit = parseFloat(iv.value.replace(',', '.')) || 0;
-        if (parc.length || vit) draft[state.rulesTab][op] = { parcelas: parc, vitalicio: vit };
+        var mes = parseInt(im.value, 10) || 0;
+        if (parc.length || vit) draft[state.rulesTab][op] = { parcelas: parc, vitalicio: vit, vitalicioMeses: mes };
         else delete draft[state.rulesTab][op];
       }
-      ip.addEventListener('change', upd); iv.addEventListener('change', upd);
-      tb.appendChild(el('tr', null, [el('td', { text: op }), el('td', null, [ip]), el('td', null, [iv])]));
+      ip.addEventListener('change', upd); iv.addEventListener('change', upd); im.addEventListener('change', upd);
+      tb.appendChild(el('tr', null, [el('td', { text: op }), el('td', null, [ip]), el('td', null, [iv]), el('td', null, [im])]));
     });
   }
   $('open-rules').addEventListener('click', function () {

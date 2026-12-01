@@ -7,7 +7,7 @@
   <title>Negócio Fechado · Futura Rio</title>
   <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/admin/admin.css?v=2026-11-26f">
-  <link rel="stylesheet" href="/negociofechado/fin.css?v=2026-12-01b">
+  <link rel="stylesheet" href="/negociofechado/fin.css?v=2026-12-01c">
 </head>
 <body>
 
@@ -131,6 +131,7 @@
     <div class="vit client">
       <div class="benef__head"><strong>Vitalício</strong><span class="benef__count" id="c-vit-rule"></span></div>
       <p class="hint">Quando o valor do vitalício mudar (reajuste, inclusão ou saída de vidas), lance o novo valor e o mês. A previsão usa o valor mais recente.</p>
+      <label class="vit__ate">Vitalício até (mês) <input type="month" id="c-vit-ate"> <small>vazio = pela regra</small></label>
       <div class="vit__rows" id="c-vit-rows"></div>
       <button type="button" class="btn btn--ghost benef__add" id="c-vit-add">+ Alterar valor a partir de um mês</button>
     </div>
@@ -164,12 +165,12 @@
   <form class="sheet__body" id="r-form" novalidate>
     <button type="button" class="sheet__close js-close" aria-label="Fechar">×</button>
     <h2 id="r-title">Regras de comissão</h2>
-    <p class="sheet__date">Parcelas: % do valor mensal recebido em cada mês, a partir da vigência, separados por ponto e vírgula. Ex.: 300% em 3 meses = <code>100; 100; 100</code>. Vitalício: % mensal depois das parcelas, enquanto o contrato estiver ativo.</p>
+    <p class="sheet__date">Parcelas: % do valor mensal recebido em cada mês, a partir da vigência, separados por ponto e vírgula. Ex.: 300% em 3 meses = <code>100; 100; 100</code>. Vitalício: % mensal depois das parcelas. Meses de vitalício: deixe vazio quando for vitalício para sempre (ex.: Prevent = 25 meses).</p>
     <div class="tabs" role="tablist">
       <button type="button" class="tabs__btn is-active" data-rt="PJ">Pessoa jurídica (PJ)</button>
       <button type="button" class="tabs__btn" data-rt="PF">Pessoa física (PF)</button>
     </div>
-    <table class="rules"><thead><tr><th>Operadora</th><th>Parcelas (%)</th><th>Vitalício (%)</th></tr></thead><tbody id="r-body"></tbody></table>
+    <table class="rules"><thead><tr><th>Operadora</th><th>Parcelas (%)</th><th>Vitalício (%)</th><th>Meses de vitalício</th></tr></thead><tbody id="r-body"></tbody></table>
     <p class="err" id="r-err" role="alert"></p>
     <div class="sheet__actions">
       <button type="button" class="btn btn--ghost js-close">Cancelar</button>
@@ -180,6 +181,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="/admin/benef.js?v=2026-11-26f" defer></script>
-<script src="/negociofechado/fin.js?v=2026-12-01b" defer></script>
+<script src="/negociofechado/fin.js?v=2026-12-01c" defer></script>
 </body>
 </html>

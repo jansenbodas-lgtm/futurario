@@ -40,6 +40,11 @@ function applyContractPatch(c, body) {
     if (v === null || v === '' || v === undefined) delete c.parcelasValores[body.parcelaValor.mes];
     else c.parcelasValores[body.parcelaValor.mes] = parseBRL(v);
   }
+  if (body.vitalicioAte !== undefined) {
+    const v = clean(body.vitalicioAte, 7);
+    if (v && !MONTH_RE.test(v)) return 'Mês final do vitalício inválido.';
+    c.vitalicioAte = v;
+  }
   if (body.vitalicioAjustes !== undefined) {
     const list = Array.isArray(body.vitalicioAjustes) ? body.vitalicioAjustes : [];
     const byMonth = {};
