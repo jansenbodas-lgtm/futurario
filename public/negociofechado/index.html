@@ -7,7 +7,7 @@
   <title>Negócio Fechado · Futura Rio</title>
   <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/admin/admin.css?v=2026-11-26f">
-  <link rel="stylesheet" href="/negociofechado/fin.css?v=2026-11-27d">
+  <link rel="stylesheet" href="/negociofechado/fin.css?v=2026-12-01">
 </head>
 <body>
 
@@ -35,11 +35,16 @@
   </header>
 
   <main class="main">
+    <div class="search">
+      <span class="search__ico" aria-hidden="true">🔎</span>
+      <input type="search" id="q" placeholder="Buscar contrato: cliente, pessoa do plano, telefone ou operadora…" autocomplete="off" aria-label="Buscar contrato">
+      <button type="button" class="search__clear" id="q-clear" aria-label="Limpar busca">×</button>
+      <ul class="sug" id="q-sug" hidden></ul>
+    </div>
     <div class="bday" id="bday" hidden></div>
     <ul class="kpis" id="kpis"></ul>
 
     <div class="filters">
-      <input type="search" id="q" placeholder="Buscar cliente, operadora ou produto...">
       <select id="f-tipo" aria-label="Tipo de cliente">
         <option value="">PF e PJ</option>
         <option value="PJ">Somente PJ</option>
@@ -86,7 +91,7 @@
       </div>
       <p class="empty" id="empty" hidden>Nenhum contrato ainda. Quando um lead for para “Negócio fechado” no CRM, ele aparece aqui automaticamente, ou cadastre em “+ Contrato”.</p>
     </section>
-    <p class="muted small-note"><strong>Parcelas (P1, P2…):</strong> clique para editar só aquele mês (promoções); apague o valor para voltar à regra. Para incluir uma <strong>P4</strong>, edite o 1º mês depois das parcelas e marque “Lançar como P4”. <strong>Vitalício (V):</strong> clique para editar; vale daquele mês em diante e os anteriores não mudam. <strong>✓</strong> marca o recebimento. <strong>✎</strong> = valor editado. A parcela 1 é prevista no mês da vigência. No vitalício, os pagamentos param no mês do cancelamento.</p>
+    <p class="muted small-note"><strong>Clique em qualquer mês</strong> para escolher o que ele é (<strong>P1, P2, P3, P4…</strong>, <strong>Vitalício</strong> ou <strong>Nada</strong>) e o valor. Parcela: o valor vale só naquele mês (vazio = regra); colocar a P1 num mês muda a vigência e as seguintes acompanham. <strong>Vitalício:</strong> vale daquele mês em diante e os anteriores não mudam. <strong>✓</strong> marca o recebimento. <strong>✎</strong> = valor editado. A parcela 1 é prevista no mês da vigência. No vitalício, os pagamentos param no mês do cancelamento.</p>
   </main>
 </div>
 
@@ -173,6 +178,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="/admin/benef.js?v=2026-11-26f" defer></script>
-<script src="/negociofechado/fin.js?v=2026-11-27f" defer></script>
+<script src="/negociofechado/fin.js?v=2026-12-01" defer></script>
 </body>
 </html>

@@ -105,3 +105,27 @@ code { background: var(--bg); padding: 1px 5px; border-radius: 4px; }
 .cell--empty:hover .dash { display: none; }
 .cell--empty:hover::after { content: "+ lançar"; color: var(--accent-ink); font-weight: 700; font-size: .78rem; }
 .cell-opt { display: flex; align-items: center; gap: 4px; font-size: .72rem; color: var(--accent-ink); font-weight: 700; margin-top: 3px; cursor: pointer; white-space: nowrap; }
+
+/* Busca */
+.search { position: relative; margin-bottom: 14px; }
+.search__ico { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); font-size: 1.05rem; pointer-events: none; }
+.search input { width: 100%; padding: 14px 44px 14px 46px; font-size: 1rem; border-radius: 14px; border: 2px solid var(--line); background: #fff; }
+.search input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(254, 110, 37, .12); }
+.search input::-webkit-search-cancel-button { display: none; }
+.search__clear { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; border-radius: 50%; border: 0; background: var(--bg); color: var(--muted); font-size: 1.2rem; cursor: pointer; }
+.sug { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 6px); list-style: none; margin: 0; padding: 6px; background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 18px 40px rgba(0, 41, 97, .16); max-height: 360px; overflow: auto; }
+.sug__item { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 10px; cursor: pointer; }
+.sug__item:hover { background: #FFF1E8; }
+.sug__item strong { color: var(--brand); }
+.sug__meta { color: var(--muted); font-size: .82rem; margin-left: auto; text-align: right; }
+.sug__none { padding: 10px; color: var(--muted); }
+tr.is-hit td { animation: hit 2.2s ease; }
+@keyframes hit { 0%, 60% { background: #FFE3D1; } 100% { background: inherit; } }
+
+/* Editor da célula */
+.ced { display: grid; gap: 3px; min-width: 210px; }
+.ced__row { display: flex; gap: 4px; align-items: center; }
+.ced__tipo { padding: 5px 4px; font-size: .8rem; font-weight: 700; border: 2px solid var(--accent); border-radius: 8px; }
+.ced .cell-input { width: 92px; }
+.ced__ok { border: 0; background: var(--accent); color: #fff; font-weight: 800; border-radius: 8px; padding: 6px 8px; cursor: pointer; font-size: .78rem; }
+.cell-input:disabled { background: var(--bg); }

@@ -23,6 +23,17 @@ function applyContractPatch(c, body) {
     c.aniversario = v;
   }
   if (body.beneficiarios !== undefined) c.beneficiarios = sanitizeBenef(body.beneficiarios);
+  // Posição manual de uma parcela (P2, P3, P4…): { n, mes: 'YYYY-MM' | null }. A P1 é a própria vigência.
+  if (body.parcelaMes && Number.isInteger(body.parcelaMes.n) && body.parcelaMes.n >= 2 && body.parcelaMes.n <= 24) {
+    if (!c.parcelasMeses || typeof c.parcelasMeses !== 'object') c.parcelasMeses = {};
+    const mes = body.parcelaMes.mes;
+    if (mes && MONTH_RE.test(mes)) {
+      for (const k of Object.keys(c.parcelasMeses)) if (c.parcelasMeses[k] === mes) delete c.parcelasMeses[k];
+      c.parcelasMeses[String(body.parcelaMes.n)] = mes;
+    } else {
+      delete c.parcelasMeses[String(body.parcelaMes.n)];
+    }
+  }
   if (body.parcelaValor && MONTH_RE.test(body.parcelaValor.mes || '')) {
     if (!c.parcelasValores || typeof c.parcelasValores !== 'object') c.parcelasValores = {};
     const v = body.parcelaValor.valor;

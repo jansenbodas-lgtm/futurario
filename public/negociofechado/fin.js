@@ -70,13 +70,24 @@
     if (!ruleOf(c) && !hasAdj) return 'sem regra de comissão para ' + c.operadora + ' ' + c.tipoPessoa;
     return '';
   }
-  /** Nº efetivo de parcelas: as da regra + parcelas extras (P4, P5…) lançadas em sequência logo depois */
-  function effParc(c) {
-    var r = ruleOf(c), k = r ? r.parcelas.length : 0;
-    if (!c.vigencia) return k;
-    var v0 = idxOf(c.vigencia), pv = c.parcelasValores || {};
-    while (pv[ymOf(v0 + k)] != null) k++;
-    return k;
+  /**
+   * Calendário do contrato: em que mês cai cada parcela e quando começa o vitalício.
+   * P1 = mês da vigência. P2, P3… vêm em sequência, a não ser que tenham mês definido manualmente (parcelasMeses).
+   * Parcelas extras (P4, P5…) podem existir por posição manual ou por valor lançado logo após a última parcela.
+   */
+  function sched(c) {
+    if (!c.vigencia) return null;
+    var r = ruleOf(c), N = r ? r.parcelas.length : 0, pm = c.parcelasMeses || {}, pv = c.parcelasValores || {};
+    var total = N;
+    Object.keys(pm).forEach(function (k) { if (Number(k) > total) total = Number(k); });
+    var m = {}, byMonth = {}, prev = null;
+    for (var n = 1; n <= total; n++) {
+      var mi = n === 1 ? idxOf(c.vigencia) : (pm[n] ? idxOf(pm[n]) : prev + 1);
+      m[n] = mi; byMonth[mi] = n; prev = mi;
+    }
+    var last = total ? Math.max.apply(null, Object.keys(m).map(function (k) { return m[k]; })) : idxOf(c.vigencia) - 1;
+    while (pv[ymOf(last + 1)] != null && byMonth[last + 1] == null) { total++; m[total] = last + 1; byMonth[last + 1] = total; last++; }
+    return { total: total, N: N, r: r, m: m, byMonth: byMonth, vitStart: last + 1 };
   }
   /** Valor do vitalício num mês: última alteração manual até o mês, senão regra (valor × %) */
   function vitAt(c, mi) {
@@ -87,23 +98,25 @@
     if (r && r.vitalicio > 0 && c.valor) return { v: c.valor * r.vitalicio / 100, manual: false };
     return null;
   }
-  /** Comissão prevista de um contrato num mês: {v, kind:'p'|'v', n, manual} ou null */
+  /** Comissão prevista de um contrato num mês: {v, kind:'p'|'v', n, manual, extra, regra} ou null */
   function amountAt(c, mi) {
-    var r = ruleOf(c), hasAdj = (c.vitalicioAjustes || []).length > 0, hasPv = c.parcelasValores && Object.keys(c.parcelasValores).length > 0;
-    if ((!r && !hasAdj && !hasPv) || !c.vigencia) return null;
-    var parc = r ? r.parcelas : [];
-    var n = mi - idxOf(c.vigencia);
-    if (n < 0) return null;
+    var s = sched(c);
+    if (!s) return null;
     if (c.status === 'cancelado' && c.canceladoEm && mi >= idxOf(c.canceladoEm)) return null;
-    var ep = effParc(c);
-    if (n >= parc.length && n < ep) return { v: c.parcelasValores[ymOf(mi)], kind: 'p', n: n + 1, manual: true, extra: true, regra: null };
-    if (n < parc.length) {
-      var ov = c.parcelasValores && c.parcelasValores[ymOf(mi)];
-      if (ov != null) return { v: ov, kind: 'p', n: n + 1, manual: true, regra: c.valor ? c.valor * parc[n] / 100 : null };
-      return c.valor ? { v: c.valor * parc[n] / 100, kind: 'p', n: n + 1 } : null;
+    var n = s.byMonth[mi], pv = c.parcelasValores || {};
+    if (n) {
+      var p = s.r && n <= s.N ? s.r.parcelas[n - 1] : null;
+      var regra = p != null && c.valor ? c.valor * p / 100 : null;
+      var ov = pv[ymOf(mi)];
+      if (ov != null) return { v: ov, kind: 'p', n: n, manual: true, extra: p == null, regra: regra };
+      if (regra != null) return { v: regra, kind: 'p', n: n };
+      return { v: 0, kind: 'p', n: n, missing: true, extra: p == null };
     }
-    var vt = vitAt(c, mi);
-    return vt && vt.v > 0 ? { v: vt.v, kind: 'v', manual: vt.manual } : null;
+    if (mi >= s.vitStart) {
+      var vt = vitAt(c, mi);
+      return vt && vt.v > 0 ? { v: vt.v, kind: 'v', manual: vt.manual } : null;
+    }
+    return null;
   }
 
   /* ---------- login ---------- */
@@ -145,11 +158,61 @@
     return state.contratos.filter(function (c) {
       if (tipo && c.tipoPessoa !== tipo) return false;
       if (op && c.operadora !== op) return false;
-      if (st && c.status !== st) return false;
-      if (q && [c.nome, c.operadora, c.produto, c.telefone].join(' ').toLowerCase().indexOf(q) === -1) return false;
+      if (st && !q && c.status !== st) return false;
+      if (q && !matches(c, q)) return false;
       return true;
     });
   }
+  function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  function hay(c) {
+    return norm([c.nome, c.operadora, c.produto, c.telefone, c.email, c.notas, c.tipoPessoa,
+      (c.beneficiarios || []).map(function (b) { return b.nome; }).join(' ')].join(' '));
+  }
+  function matches(c, q) {
+    var h = hay(c), qd = q.replace(/\D/g, '');
+    return norm(q).split(/\s+/).filter(Boolean).every(function (t) { return h.indexOf(t) !== -1; }) ||
+      (qd.length >= 4 && String(c.telefone || '').replace(/\D/g, '').indexOf(qd) !== -1);
+  }
+  /* Sugestões enquanto digita */
+  var sug = $('q-sug');
+  function showSug() {
+    var q = $('q').value.trim();
+    sug.textContent = '';
+    if (q.length < 2) { sug.hidden = true; return; }
+    var res = state.contratos.filter(function (c) { return matches(c, q); }).slice(0, 8);
+    if (!res.length) { sug.appendChild(el('li', { class: 'sug__none', text: 'Nenhum contrato encontrado' })); sug.hidden = false; return; }
+    res.forEach(function (c) {
+      var li = el('li', { class: 'sug__item', tabindex: '-1' }, [
+        el('span', { class: 'badge badge--' + c.tipoPessoa, text: c.tipoPessoa }),
+        el('strong', { text: c.nome }),
+        el('span', { class: 'sug__meta', text: [c.operadora, c.valor ? money(c.valor) + '/mês' : '', c.status === 'cancelado' ? 'cancelado' : ''].filter(Boolean).join(' · ') })
+      ]);
+      li.addEventListener('mousedown', function (e) { e.preventDefault(); goTo(c); });
+      sug.appendChild(li);
+    });
+    sug.hidden = false;
+  }
+  function goTo(c) {
+    $('q').value = c.nome;
+    sug.hidden = true;
+    ['f-tipo', 'f-op'].forEach(function (id) { $(id).value = ''; });
+    render();
+    var tr = document.querySelector('#fin-table tr[data-id="' + c.id + '"]');
+    if (tr) {
+      tr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      tr.classList.add('is-hit');
+      setTimeout(function () { tr.classList.remove('is-hit'); }, 2200);
+    }
+  }
+  $('q').addEventListener('input', showSug);
+  $('q').addEventListener('focus', showSug);
+  $('q').addEventListener('blur', function () { setTimeout(function () { sug.hidden = true; }, 150); });
+  $('q').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { var q = $('q').value.trim(); var f = state.contratos.filter(function (c) { return matches(c, q); }); if (f.length === 1) goTo(f[0]); else { sug.hidden = true; render(); } }
+    if (e.key === 'Escape') { $('q').value = ''; sug.hidden = true; render(); }
+  });
+  $('q-clear').addEventListener('click', function () { $('q').value = ''; sug.hidden = true; render(); $('q').focus(); });
+
   function months() {
     var start = nowIdx() + Number($('f-from').value), n = Number($('f-horizon').value) - Number($('f-from').value);
     var out = []; for (var i = 0; i < n; i++) out.push(start + i); return out;
@@ -313,28 +376,25 @@
         nm, el('span', { class: 'cmeta', text: meta }),
         prob ? el('span', { class: 'cmeta', text: '⚠ ' + prob }) : (r ? el('span', { class: 'cmeta', text: 'Regra: ' + ruleText(r) }) : null)
       ]);
-      var tr = el('tr', { class: c.status === 'cancelado' ? 'row-cancel' : '' }, [first]);
+      var tr = el('tr', { class: c.status === 'cancelado' ? 'row-cancel' : '', 'data-id': c.id }, [first]);
       ms.forEach(function (mi) {
         var a = amountAt(c, mi), pg = c.pagamentos && c.pagamentos[ymOf(mi)], td = el('td');
         var paid = !!(pg && pg.recebido);
         var vitMonth = isVitMonth(c, mi);
-        if (a || paid || vitMonth) {
-          var val = paid && pg.valor != null ? pg.valor : (a ? a.v : 0);
-          var wrap = el('span', { class: 'cellw' + (paid ? ' is-paid' : (mi < n0 && (a || paid) ? ' is-late' : '')) });
-          var has = !!(a || paid);
-          var kind = a ? el('span', { class: 'k k--' + a.kind, text: (a.kind === 'p' ? 'P' + a.n : 'V') + (a.manual ? '✎' : '') }) : null;
-          var amt = el('button', { type: 'button', class: 'cell' + (has ? '' : ' cell--empty'), title: vitMonth ? (has ? 'Clique para editar o vitalício a partir deste mês' : 'Clique para lançar um vitalício a partir deste mês') : (a && a.kind === 'p' ? 'Clique para editar o valor desta parcela (só este mês)' + (a.manual && a.regra != null ? ' · pela regra: ' + money(a.regra) : '') : 'Clique para registrar o recebimento') }, [kind, el('span', { class: has ? '' : 'dash', text: has ? money(val) : '—' })]);
-          if (vitMonth) amt.addEventListener('click', function () { inlineVit(c, mi, td, val, paid); });
-          else if (a && a.kind === 'p') amt.addEventListener('click', function () { inlineParc(c, mi, td, val, paid, a); });
-          else amt.addEventListener('click', function () { openPay(c, mi, a); });
-          wrap.appendChild(amt);
-          if (a || paid) {
-            var chk = el('button', { type: 'button', class: 'chk' + (paid ? ' is-on' : ''), title: paid ? 'Recebido · clique para desmarcar' : 'Marcar como recebido', 'aria-label': paid ? 'Desmarcar recebido' : 'Marcar como recebido', text: paid ? '✓' : '○' });
-            chk.addEventListener('click', function () { quickPay(c, mi, !paid, paid ? null : val); });
-            wrap.appendChild(chk);
-          }
-          td.appendChild(wrap);
-        } else td.appendChild(el('span', { class: 'dash', text: '—' }));
+        var has = !!(a || paid);
+        var val = paid && pg.valor != null ? pg.valor : (a ? a.v : 0);
+        var wrap = el('span', { class: 'cellw' + (paid ? ' is-paid' : (mi < n0 && a && !a.missing ? ' is-late' : '')) });
+        var kind = a ? el('span', { class: 'k k--' + a.kind, text: (a.kind === 'p' ? 'P' + a.n : 'V') + (a.manual ? '✎' : '') }) : null;
+        var label = has ? (a && a.missing && !paid ? 'lançar valor' : money(val)) : '—';
+        var amt = el('button', { type: 'button', class: 'cell' + (has ? '' : ' cell--empty'), title: 'Clique para editar: tipo do mês (P1, P2, P3, P4, Vitalício) e valor' + (a && a.manual && a.regra != null ? ' · pela regra: ' + money(a.regra) : '') }, [kind, el('span', { class: has ? '' : 'dash', text: label })]);
+        (function (c, mi, td, a, paid, val) { amt.addEventListener('click', function () { cellEditor(c, mi, td, a, paid, val); }); })(c, mi, td, a, paid, val);
+        wrap.appendChild(amt);
+        if (has && !(a && a.missing && !paid)) {
+          var chk = el('button', { type: 'button', class: 'chk' + (paid ? ' is-on' : ''), title: paid ? 'Recebido · clique para desmarcar' : 'Marcar como recebido', 'aria-label': paid ? 'Desmarcar recebido' : 'Marcar como recebido', text: paid ? '✓' : '○' });
+          (function (c, mi, paid, val) { chk.addEventListener('click', function () { quickPay(c, mi, !paid, paid ? null : val); }); })(c, mi, paid, val);
+          wrap.appendChild(chk);
+        }
+        td.appendChild(wrap);
         tr.appendChild(td);
       });
       tb.appendChild(tr);
@@ -347,11 +407,10 @@
   }
 
   /* ---------- edição na célula ---------- */
-  /** Mês está na fase de vitalício (depois das parcelas, contrato ativo naquele mês)? */
+  /** Mês está na fase de vitalício (depois da última parcela, contrato ativo naquele mês)? */
   function isVitMonth(c, mi) {
-    if (!c.vigencia) return false;
-    var parc = effParc(c), n = mi - idxOf(c.vigencia);
-    if (n < parc) return false;
+    var s = sched(c);
+    if (!s || mi < s.vitStart || s.byMonth[mi]) return false;
     if (c.status === 'cancelado' && c.canceladoEm && mi >= idxOf(c.canceladoEm)) return false;
     return true;
   }
@@ -365,74 +424,89 @@
   function quickPay(c, mi, recebido, valor) {
     patchContract(c, { pagamento: { mes: ymOf(mi), recebido: recebido, valor: valor != null ? valor : '' } }, recebido ? 'Marcado como recebido' : 'Recebimento desmarcado');
   }
-  /** Edita uma parcela na própria célula: vale só para este mês (promoções, ajustes da operadora). Vazio = volta para a regra */
-  function inlineParc(c, mi, td, current, paid, a) {
+  /**
+   * Editor da célula: escolhe o que é este mês (P1, P2, P3, P4…, Vitalício ou Nada) e o valor.
+   * Parcela: valor só deste mês (vazio = regra). P1 = muda a vigência. Vitalício: valor vale deste mês em diante.
+   */
+  function cellEditor(c, mi, td, a, paid, current) {
+    var s = sched(c), ym = ymOf(mi);
+    var maxP = Math.max(4, s ? s.total + 1 : 1);
+    var cur = a ? (a.kind === 'p' ? 'P' + a.n : 'V') : (isVitMonth(c, mi) ? 'V' : (!s || mi < idxOf(c.vigencia) ? 'P1' : ''));
+    if (!a && s && cur === '' && mi > idxOf(c.vigencia) && mi < s.vitStart) {
+      var nxt = 1; Object.keys(s.m).forEach(function (k) { if (s.m[k] < mi && Number(k) >= nxt) nxt = Number(k) + 1; });
+      cur = 'P' + nxt;
+    }
     td.textContent = '';
-    var inp = el('input', { class: 'cell-input', inputmode: 'decimal', value: current ? Number(current).toFixed(2).replace('.', ',') : '', 'aria-label': 'Parcela ' + a.n + ' de ' + labelOf(mi) });
-    td.appendChild(inp);
-    td.appendChild(el('small', { class: 'cell-hint', text: 'Enter salva · só ' + labelOf(mi) + (a.extra ? ' · vazio = remove a P' + a.n : (a.manual ? ' · vazio = regra' : '')) }));
+    var box = el('div', { class: 'ced' });
+    var sel = el('select', { class: 'ced__tipo', 'aria-label': 'O que é este mês' });
+    for (var i = 1; i <= maxP; i++) sel.appendChild(el('option', { value: 'P' + i, text: 'P' + i }));
+    sel.appendChild(el('option', { value: 'V', text: 'Vitalício' }));
+    sel.appendChild(el('option', { value: '', text: 'Nada' }));
+    sel.value = cur;
+    var inp = el('input', { class: 'cell-input', inputmode: 'decimal', placeholder: 'R$', value: (a || paid) && current ? Number(current).toFixed(2).replace('.', ',') : '', 'aria-label': 'Valor de ' + labelOf(mi) });
+    var ok = el('button', { type: 'button', class: 'ced__ok', title: 'Salvar (Enter)', text: 'OK' });
+    var hint = el('small', { class: 'cell-hint' });
+    function upHint() {
+      var t = sel.value;
+      hint.textContent = t === 'P1' ? 'P1 = vigência; as parcelas seguintes acompanham' : t.charAt(0) === 'P' ? 'Valor só de ' + labelOf(mi) + ' · vazio = regra' : t === 'V' ? 'Vale de ' + labelOf(mi) + ' em diante' : 'Remove a parcela deste mês';
+      inp.disabled = t === '';
+    }
+    var typed = false;
+    inp.addEventListener('input', function () { typed = true; });
+    sel.addEventListener('change', function () {
+      if (!typed && sel.value !== cur) inp.value = '';
+      upHint();
+      if (sel.value === '') ok.focus(); else inp.focus();
+    });
+    box.appendChild(el('div', { class: 'ced__row' }, [sel, inp, ok]));
+    box.appendChild(hint);
+    td.appendChild(box);
+    upHint();
     inp.focus(); inp.select();
     var done = false;
     function finish(save) {
       if (done) return; done = true;
-      var raw = inp.value.trim();
       if (!save) { render(); return; }
-      if (!raw) {
-        if (!a.manual) { render(); return; }
-        patchContract(c, { parcelaValor: { mes: ymOf(mi), valor: null } }, a.extra ? 'P' + a.n + ' removida' : 'Parcela ' + a.n + ' voltou ao valor da regra');
-        return;
+      var t = sel.value, raw = inp.value.trim(), v = raw ? parseBRL(raw) : null, body = {}, msg = '';
+      var wasN = a && a.kind === 'p' ? a.n : null;
+      if (t.charAt(0) === 'P') {
+        var n = Number(t.slice(1));
+        if (n === 1) body.vigencia = ym + '-01';
+        else body.parcelaMes = { n: n, mes: ym };
+        var p = s && s.r && n <= s.N ? s.r.parcelas[n - 1] : null, regra = p != null && c.valor ? c.valor * p / 100 : null;
+        if (v == null || (regra != null && Math.abs(v - regra) < 0.005)) { if (c.parcelasValores && c.parcelasValores[ym] != null) body.parcelaValor = { mes: ym, valor: null }; }
+        else body.parcelaValor = { mes: ym, valor: v };
+        if (paid && v != null) body.pagamento = { mes: ym, recebido: true, valor: v };
+        msg = 'P' + n + ' em ' + labelOf(mi) + (v != null ? ': ' + money(v) : '');
+      } else if (t === 'V') {
+        if (wasN === 1) { toast('Para mudar a P1, coloque P1 no mês certo.'); render(); return; }
+        if (wasN) body.parcelaMes = { n: wasN, mes: null };
+        if (c.parcelasValores && c.parcelasValores[ym] != null) body.parcelaValor = { mes: ym, valor: null };
+        var vt = vitAt(c, mi);
+        if (v != null && !(vt && Math.abs(vt.v - v) < 0.005)) {
+          var adj = (c.vitalicioAjustes || []).filter(function (x) { return x.desde !== ym; });
+          adj.push({ desde: ym, valor: v });
+          body.vitalicioAjustes = adj;
+        }
+        if (paid && v != null) body.pagamento = { mes: ym, recebido: true, valor: v };
+        msg = 'Vitalício' + (v != null ? ' ' + money(v) : '') + ' a partir de ' + labelOf(mi);
+      } else {
+        if (wasN === 1) { toast('A P1 não pode ficar vazia: coloque P1 no mês certo.'); render(); return; }
+        if (wasN) body.parcelaMes = { n: wasN, mes: null };
+        if (c.parcelasValores && c.parcelasValores[ym] != null) body.parcelaValor = { mes: ym, valor: null };
+        msg = 'Parcela removida de ' + labelOf(mi);
       }
-      var v = parseBRL(raw);
-      if (Math.abs(v - (current || 0)) < 0.005) { render(); return; }
-      var body = { parcelaValor: { mes: ymOf(mi), valor: v } };
-      if (paid) body.pagamento = { mes: ymOf(mi), recebido: true, valor: v };
-      patchContract(c, body, 'Parcela ' + a.n + ' de ' + labelOf(mi) + ' alterada para ' + money(v));
+      if (!Object.keys(body).length) { render(); return; }
+      patchContract(c, body, msg);
     }
-    inp.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); finish(true); }
-      else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+    ok.addEventListener('click', function () { finish(true); });
+    [sel, inp].forEach(function (x) {
+      x.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+        else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+      });
     });
-    inp.addEventListener('blur', function () { finish(true); });
-  }
-
-  /** Edita o vitalício na própria célula: vale deste mês em diante; meses anteriores não mudam */
-  function inlineVit(c, mi, td, current, paid) {
-    td.textContent = '';
-    var inp = el('input', { class: 'cell-input', inputmode: 'decimal', value: current ? Number(current).toFixed(2).replace('.', ',') : '', 'aria-label': 'Vitalício de ' + labelOf(mi) });
-    td.appendChild(inp);
-    td.appendChild(el('small', { class: 'cell-hint', text: 'Enter salva · vale de ' + labelOf(mi) + ' em diante' }));
-    var asParc = null, pn = effParc(c) + 1;
-    if (c.vigencia && mi - idxOf(c.vigencia) === pn - 1) {
-      asParc = el('input', { type: 'checkbox', 'aria-label': 'Lançar como parcela P' + pn });
-      var lb = el('label', { class: 'cell-opt' }, [asParc, ' Lançar como P' + pn + ' (só este mês)']);
-      lb.addEventListener('mousedown', function (e) { e.preventDefault(); });
-      lb.addEventListener('click', function (e) { if (e.target !== asParc) { e.preventDefault(); asParc.checked = !asParc.checked; } setTimeout(function () { inp.focus(); }, 0); });
-      td.appendChild(lb);
-    }
-    inp.focus(); inp.select();
-    var done = false;
-    function finish(save) {
-      if (done) return; done = true;
-      if (save && asParc && asParc.checked && inp.value.trim()) {
-        var pvv = parseBRL(inp.value), pb = { parcelaValor: { mes: ymOf(mi), valor: pvv } };
-        if (paid) pb.pagamento = { mes: ymOf(mi), recebido: true, valor: pvv };
-        patchContract(c, pb, 'P' + pn + ' lançada em ' + labelOf(mi) + ': ' + money(pvv));
-        return;
-      }
-      var v = parseBRL(inp.value);
-      if (!save || !inp.value.trim() || Math.abs(v - (current || 0)) < 0.005) { render(); return; }
-      var ym = ymOf(mi);
-      var adj = (c.vitalicioAjustes || []).filter(function (x) { return x.desde !== ym; });
-      adj.push({ desde: ym, valor: v });
-      var body = { vitalicioAjustes: adj };
-      if (paid) body.pagamento = { mes: ym, recebido: true, valor: v };
-      patchContract(c, body, 'Vitalício atualizado para ' + money(v) + ' a partir de ' + labelOf(mi));
-    }
-    inp.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); finish(true); }
-      else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
-    });
-    inp.addEventListener('blur', function () { finish(true); });
+    td.addEventListener('focusout', function (e) { setTimeout(function () { if (!td.contains(document.activeElement)) finish(true); }, 0); });
   }
 
   /* ---------- recebimento ---------- */
@@ -506,7 +580,7 @@
     r = r || { parcelas: [], vitalicio: 0 };
     if (!d.valor || !d.vigencia) { box.appendChild(el('span', { text: 'Regra: ' + ruleText(r) + '. Preencha valor e vigência para ver a previsão.' })); return; }
     var start = idxOf(d.vigencia), ol = el('ol');
-    var tmp = Object.assign({}, d);
+    var tmp = Object.assign({}, state.current || {}, d);
     var s0 = Math.max(start, nowIdx() - 1);
     for (var k = 0; k < 8; k++) {
       var mi = s0 + k, i = mi - start, a = amountAt(tmp, mi);
