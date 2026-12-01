@@ -657,7 +657,25 @@
     <label>Nome<input name="nome" type="text" autocomplete="name" required minlength="2" placeholder="Seu nome"></label>
     <label>WhatsApp com DDD<input name="telefone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="(21) 90000-0000" class="js-phone"></label>
     <label>E-mail<input name="email" type="email" autocomplete="email" required placeholder="voce@email.com"></label>
-    <input type="hidden" name="tipoPlano">
+    <div class="row2">
+      <label>Para quem é o plano?
+        <select name="tipoPlano" required>
+          <option value="">Selecione</option>
+          <option value="Empresarial / PME">Minha empresa (CNPJ)</option>
+          <option value="MEI">Sou MEI</option>
+          <option value="Individual / Familiar">Para mim / minha família</option>
+          <option value="60+">60+ (para mim ou meus pais)</option>
+          <option value="Odontológico">Só odontológico</option>
+          <option value="Aproveitamento de carências">Trocar de plano (carências)</option>
+        </select>
+      </label>
+      <label>Quantas pessoas?
+        <select name="vidas" required>
+          <option value="">Selecione</option>
+          <option>1</option><option>2</option><option>3 a 5</option><option>6 a 29</option><option>30+</option>
+        </select>
+      </label>
+    </div>
     <input class="hp" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
     <label class="consent"><input name="consentimento" type="checkbox" required checked> Autorizo o contato por WhatsApp, telefone e e-mail.</label>
     <p class="form-msg" role="alert" aria-live="polite"></p>
@@ -688,6 +706,6 @@
   <symbol id="i-lock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></g></symbol>
 </svg>
 
-<script src="/js/main.js?v=2026-11-26c" defer></script>
+<script src="/js/main.js?v=2026-12-01" defer></script>
 </body>
 </html>
