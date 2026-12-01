@@ -7,7 +7,7 @@
   <title>Negócio Fechado · Futura Rio</title>
   <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/admin/admin.css?v=2026-11-26f">
-  <link rel="stylesheet" href="/negociofechado/fin.css?v=2026-12-01c">
+  <link rel="stylesheet" href="/negociofechado/fin.css?v=2026-12-01d">
 </head>
 <body>
 
@@ -57,6 +57,7 @@
         <option value="cancelado">Somente cancelados</option>
       </select>
       <select id="f-from" aria-label="A partir de">
+        <option value="y2026">Desde jan/2026</option>
         <option value="0">A partir deste mês</option>
         <option value="-3">Incluir 3 meses anteriores</option>
         <option value="-6">Incluir 6 meses anteriores</option>
@@ -74,11 +75,12 @@
       <div class="panel__head">
         <div>
           <h2 id="chart-title">Previsão de comissões por mês</h2>
-          <p class="muted">Parcelas iniciais (agenciamento) e vitalício previstos para cada mês, conforme as regras de comissão.</p>
+          <p class="muted">Meses passados: o que foi <strong>recebido</strong>. Mês atual e futuros: a <strong>previsão</strong> pelas regras de comissão.</p>
         </div>
         <ul class="legend" aria-label="Legenda">
           <li><span class="sw sw--p"></span>Parcelas iniciais</li>
           <li><span class="sw sw--v"></span>Vitalício</li>
+          <li><span class="sw sw--fc"></span>Barras claras = previsão</li>
         </ul>
       </div>
       <div class="chart" id="chart" role="img" aria-label="Gráfico de barras com a previsão de comissões por mês"></div>
@@ -181,6 +183,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="/admin/benef.js?v=2026-11-26f" defer></script>
-<script src="/negociofechado/fin.js?v=2026-12-01c" defer></script>
+<script src="/negociofechado/fin.js?v=2026-12-01d" defer></script>
 </body>
 </html>

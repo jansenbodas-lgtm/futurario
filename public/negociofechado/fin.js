@@ -217,9 +217,13 @@
   $('q-clear').addEventListener('click', function () { $('q').value = ''; sug.hidden = true; render(); $('q').focus(); });
 
   function months() {
-    var start = nowIdx() + Number($('f-from').value), n = Number($('f-horizon').value) - Number($('f-from').value);
-    var out = []; for (var i = 0; i < n; i++) out.push(start + i); return out;
+    var f = $('f-from').value, n0 = nowIdx();
+    var start = f.charAt(0) === 'y' ? Number(f.slice(1)) * 12 : n0 + Number(f);
+    var end = n0 + Number($('f-horizon').value) - 1;
+    var out = []; for (var mi = start; mi <= end; mi++) out.push(mi); return out;
   }
+  try { var savedFrom = localStorage.getItem('fr_fin_from'); if (savedFrom && Array.prototype.some.call($('f-from').options, function (o) { return o.value === savedFrom; })) $('f-from').value = savedFrom; } catch (e) { /* ok */ }
+  $('f-from').addEventListener('change', function () { try { localStorage.setItem('fr_fin_from', $('f-from').value); } catch (e) { /* ok */ } });
 
   /* ---------- render ---------- */
   /* Botões por operadora (contagem respeita PF/PJ e situação) */
@@ -248,14 +252,22 @@
     var opSel = $('f-op').value;
     $('chart-title').textContent = 'Previsão de comissões por mês' + (opSel ? ' · ' + opSel : '');
     var list = filtered(), ms = months();
+    var n0 = nowIdx();
     var totals = ms.map(function (mi) {
-      var p = 0, v = 0, rec = 0;
+      var p = 0, v = 0, rec = 0, cp = 0, cv = 0;
       list.forEach(function (c) {
         var a = amountAt(c, mi); if (a) { if (a.kind === 'p') p += a.v; else v += a.v; }
         var pg = c.pagamentos && c.pagamentos[ymOf(mi)];
-        if (pg && pg.recebido) rec += pg.valor != null ? pg.valor : (a ? a.v : 0);
+        if (pg && pg.recebido) {
+          var pv = pg.valor != null ? pg.valor : (a ? a.v : 0);
+          rec += pv;
+          if (a && a.kind === 'p') cp += pv; else cv += pv;
+        } else if (mi >= n0 && a) {
+          if (a.kind === 'p') cp += a.v; else cv += a.v;
+        }
       });
-      return { mi: mi, p: p, v: v, t: p + v, rec: rec };
+      // no gráfico: passado = recebido; mês atual/futuro = recebido + previsto ainda não recebido
+      return { mi: mi, p: p, v: v, t: p + v, rec: rec, cp: cp, cv: cv, ct: cp + cv, past: mi < n0 };
     });
     renderKpis(list);
     renderBdays();
@@ -331,7 +343,7 @@
   function renderChart(totals) {
     var box = $('chart'); box.textContent = '';
     var W = box.clientWidth || 800, H = box.clientHeight || 280, L = 64, R = 8, T = 22, B = 26;
-    var max = niceMax(Math.max.apply(null, totals.map(function (t) { return t.t; }).concat([0])));
+    var max = niceMax(Math.max.apply(null, totals.map(function (t) { return t.ct; }).concat([0])));
     var s = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, preserveAspectRatio: 'none' });
     var iw = W - L - R, ih = H - T - B, band = iw / totals.length, bw = Math.max(6, Math.min(24, band * 0.55));
     var y = function (v) { return T + ih - (v / max) * ih; };
@@ -341,18 +353,25 @@
       var tx = svg('text', { x: L - 8, y: gy + 4, 'text-anchor': 'end', class: 'ax' }); tx.textContent = moneyShort(gv); s.appendChild(tx);
     }
     var n0 = nowIdx(), maxI = -1, maxV = 0;
-    totals.forEach(function (t, i) { if (t.t > maxV) { maxV = t.t; maxI = i; } });
+    totals.forEach(function (t, i) { if (t.ct > maxV) { maxV = t.ct; maxI = i; } });
+    var nowPos = -1; totals.forEach(function (t, i) { if (t.mi === n0) nowPos = i; });
+    if (nowPos > 0) {
+      var dx = L + band * nowPos;
+      s.appendChild(svg('line', { x1: dx, x2: dx, y1: T - 12, y2: T + ih, class: 'nowline' }));
+      var tr1 = svg('text', { x: dx - 6, y: T - 4, 'text-anchor': 'end', class: 'ax seg' }); tr1.textContent = 'Recebido'; s.appendChild(tr1);
+      var tr2 = svg('text', { x: dx + 6, y: T - 4, 'text-anchor': 'start', class: 'ax seg' }); tr2.textContent = 'Previsão'; s.appendChild(tr2);
+    }
     var step = totals.length > 14 ? 2 : 1;
     totals.forEach(function (t, i) {
       var cx = L + band * i + band / 2, x = cx - bw / 2;
-      var hv = (t.v / max) * ih, hp = (t.p / max) * ih, gap = hv > 0 && hp > 0 ? 2 : 0;
-      if (hv > 0) s.appendChild(svg('path', { d: hp > 0 ? 'M' + x + ',' + (T + ih) + 'V' + (T + ih - hv) + 'H' + (x + bw) + 'V' + (T + ih) + 'Z' : barPath(x, T + ih - hv, bw, hv, 4), fill: 'var(--s-vit)' }));
-      if (hp > 0) s.appendChild(svg('path', { d: barPath(x, T + ih - hv - gap - hp, bw, hp, 4), fill: 'var(--s-parcela)' }));
+      var hv = (t.cv / max) * ih, hp = (t.cp / max) * ih, gap = hv > 0 && hp > 0 ? 2 : 0, op = t.past ? '1' : '0.55';
+      if (hv > 0) s.appendChild(svg('path', { d: hp > 0 ? 'M' + x + ',' + (T + ih) + 'V' + (T + ih - hv) + 'H' + (x + bw) + 'V' + (T + ih) + 'Z' : barPath(x, T + ih - hv, bw, hv, 4), fill: 'var(--s-vit)', 'fill-opacity': op }));
+      if (hp > 0) s.appendChild(svg('path', { d: barPath(x, T + ih - hv - gap - hp, bw, hp, 4), fill: 'var(--s-parcela)', 'fill-opacity': op }));
       if (i % step === 0) {
         var lx = svg('text', { x: cx, y: H - 8, 'text-anchor': 'middle', class: 'ax' + (t.mi === n0 ? ' now' : '') }); lx.textContent = labelOf(t.mi); s.appendChild(lx);
       }
       if (i === maxI && maxV > 0) {
-        var vl = svg('text', { x: cx, y: y(t.t) - 6, 'text-anchor': 'middle', class: 'val' }); vl.textContent = moneyShort(t.t); s.appendChild(vl);
+        var vl = svg('text', { x: cx, y: y(t.ct) - 6, 'text-anchor': 'middle', class: 'val' }); vl.textContent = moneyShort(t.ct); s.appendChild(vl);
       }
       var hit = svg('rect', { x: L + band * i, y: T, width: band, height: ih, class: 'hit' });
       hit.addEventListener('mouseenter', function (e) { showTip(t, cx, hit); });
@@ -365,12 +384,13 @@
     document.querySelectorAll('.chart .hit').forEach(function (h) { h.classList.remove('is-on'); });
     hit.classList.add('is-on');
     var tip = $('tip'); tip.textContent = '';
-    tip.appendChild(el('strong', { text: labelOf(t.mi) }));
-    [['p', 'Parcelas iniciais', t.p], ['v', 'Vitalício', t.v]].forEach(function (r) {
+    tip.appendChild(el('strong', { text: labelOf(t.mi) + (t.past ? ' · recebido' : ' · previsão') }));
+    [['p', 'Parcelas iniciais', t.cp], ['v', 'Vitalício', t.cv]].forEach(function (r) {
       tip.appendChild(el('div', { class: 'row' }, [el('span', null, [el('i', { class: 'sw sw--' + r[0] }), r[1]]), el('span', { text: money(r[2]) })]));
     });
-    tip.appendChild(el('div', { class: 'row tot' }, [el('span', { text: 'Total previsto' }), el('span', { text: money(t.t) })]));
-    if (t.rec) tip.appendChild(el('div', { class: 'row' }, [el('span', { text: 'Recebido' }), el('span', { text: money(t.rec) })]));
+    tip.appendChild(el('div', { class: 'row tot' }, [el('span', { text: t.past ? 'Total recebido' : 'Total previsto' }), el('span', { text: money(t.ct) })]));
+    if (!t.past && t.rec) tip.appendChild(el('div', { class: 'row' }, [el('span', { text: 'Já recebido' }), el('span', { text: money(t.rec) })]));
+    if (t.past && Math.abs(t.t - t.rec) > 0.01) tip.appendChild(el('div', { class: 'row' }, [el('span', { text: 'Previsto pela regra' }), el('span', { text: money(t.t) })]));
     tip.hidden = false;
     var box = $('chart'), panel = box.parentElement;
     var bx = box.offsetLeft + (cx / (box.clientWidth || 1)) * box.clientWidth;

@@ -141,3 +141,8 @@ tr.is-hit td { animation: hit 2.2s ease; }
 .vit__ate input { padding: 7px 9px; }
 .vit__ate small { color: var(--muted); font-weight: 500; }
 table.rules td:nth-child(4) { width: 110px; }
+
+/* Recebido x previsão no gráfico */
+.chart .nowline { stroke: var(--muted); stroke-width: 1; }
+.chart .seg { font-weight: 700; }
+.sw--fc { background: linear-gradient(90deg, rgba(232, 89, 12, .55) 50%, rgba(35, 126, 243, .55) 50%); }
