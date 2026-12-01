@@ -129,3 +129,11 @@ tr.is-hit td { animation: hit 2.2s ease; }
 .ced .cell-input { width: 92px; }
 .ced__ok { border: 0; background: var(--accent); color: #fff; font-weight: 800; border-radius: 8px; padding: 6px 8px; cursor: pointer; font-size: .78rem; }
 .cell-input:disabled { background: var(--bg); }
+
+/* Botões por operadora */
+.opchips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.opchip { display: inline-flex; align-items: center; gap: 8px; border: 1.5px solid var(--line); background: #fff; color: var(--ink); font: inherit; font-weight: 700; font-size: .86rem; padding: 7px 8px 7px 14px; border-radius: 999px; cursor: pointer; }
+.opchip:hover { border-color: var(--accent); }
+.opchip.is-on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.opchip__n { background: var(--bg); color: var(--muted); border-radius: 999px; padding: 1px 8px; font-size: .76rem; }
+.opchip.is-on .opchip__n { background: var(--accent); color: #fff; }

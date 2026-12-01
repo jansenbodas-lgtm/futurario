@@ -7,7 +7,7 @@
   <title>Negócio Fechado · Futura Rio</title>
   <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/admin/admin.css?v=2026-11-26f">
-  <link rel="stylesheet" href="/negociofechado/fin.css?v=2026-12-01">
+  <link rel="stylesheet" href="/negociofechado/fin.css?v=2026-12-01b">
 </head>
 <body>
 
@@ -68,10 +68,12 @@
       </select>
     </div>
 
+    <div class="opchips" id="opchips" role="toolbar" aria-label="Filtrar por operadora"></div>
+
     <section class="panel">
       <div class="panel__head">
         <div>
-          <h2>Previsão de comissões por mês</h2>
+          <h2 id="chart-title">Previsão de comissões por mês</h2>
           <p class="muted">Parcelas iniciais (agenciamento) e vitalício previstos para cada mês, conforme as regras de comissão.</p>
         </div>
         <ul class="legend" aria-label="Legenda">
@@ -178,6 +180,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="/admin/benef.js?v=2026-11-26f" defer></script>
-<script src="/negociofechado/fin.js?v=2026-12-01" defer></script>
+<script src="/negociofechado/fin.js?v=2026-12-01b" defer></script>
 </body>
 </html>

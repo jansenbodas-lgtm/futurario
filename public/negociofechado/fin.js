@@ -219,7 +219,31 @@
   }
 
   /* ---------- render ---------- */
+  /* Botões por operadora (contagem respeita PF/PJ e situação) */
+  function renderOpChips() {
+    var box = $('opchips'), cur = $('f-op').value, tipo = $('f-tipo').value, st = $('f-status').value;
+    var base = state.contratos.filter(function (c) { return (!tipo || c.tipoPessoa === tipo) && (!st || c.status === st); });
+    var counts = {};
+    base.forEach(function (c) { var o = c.operadora || 'Sem operadora'; counts[o] = (counts[o] || 0) + 1; });
+    var ops = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a] || a.localeCompare(b); });
+    box.textContent = '';
+    function chip(val, text, n) {
+      var b = el('button', { type: 'button', class: 'opchip' + (cur === val ? ' is-on' : ''), 'aria-pressed': cur === val ? 'true' : 'false' }, [text, el('span', { class: 'opchip__n', text: String(n) })]);
+      b.addEventListener('click', function () {
+        var sel = $('f-op');
+        if (val && !Array.prototype.some.call(sel.options, function (o) { return o.value === val; })) sel.appendChild(el('option', { value: val, text: val }));
+        sel.value = val; render();
+      });
+      box.appendChild(b);
+    }
+    chip('', 'Todas as operadoras', base.length);
+    ops.forEach(function (o) { chip(o, o, counts[o]); });
+  }
+
   function render() {
+    renderOpChips();
+    var opSel = $('f-op').value;
+    $('chart-title').textContent = 'Previsão de comissões por mês' + (opSel ? ' · ' + opSel : '');
     var list = filtered(), ms = months();
     var totals = ms.map(function (mi) {
       var p = 0, v = 0, rec = 0;
