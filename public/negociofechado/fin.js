@@ -638,7 +638,14 @@
         msg = 'P' + n + ' em ' + labelOf(mi) + (v != null ? ': ' + money(v) : '');
       } else if (t === 'V') {
         if (wasN === 1) { toast('Para mudar a P1, coloque P1 no mês certo.'); render(); return; }
-        if (wasN) body.parcelaMes = { n: wasN, mes: null };
+        var pmx = c.parcelasMeses || {};
+        if (wasN && !pmx[wasN]) {
+          // parcela encadeada pela vigência: para este mês virar vitalício, as parcelas precisam começar antes
+          var shift = s.total - wasN + 1, nv = idxOf(c.vigencia) - shift;
+          var lst = []; for (var k = 1; k <= s.total; k++) lst.push('P' + k + ' ' + labelOf(nv + k - 1));
+          if (!window.confirm('Para ' + labelOf(mi) + ' virar vitalício, a vigência (P1) passa para ' + labelOf(nv) + ':\n' + lst.join(' · ') + '\n\nConfirmar?')) { render(); return; }
+          body.vigencia = ymOf(nv) + '-01';
+        } else if (wasN) body.parcelaMes = { n: wasN, mes: null };
         if (c.parcelasValores && c.parcelasValores[ym] != null) body.parcelaValor = { mes: ym, valor: null };
         var vt = vitAt(c, mi);
         if (v != null && !(vt && Math.abs(vt.v - v) < 0.005)) {
@@ -650,6 +657,7 @@
         msg = 'Vitalício' + (v != null ? ' ' + money(v) : '') + ' a partir de ' + labelOf(mi);
       } else {
         if (wasN === 1) { toast('A P1 não pode ficar vazia: coloque P1 no mês certo.'); render(); return; }
+        if (wasN && !(c.parcelasMeses || {})[wasN]) { toast('A P' + wasN + ' segue a vigência: para tirá-la daqui, coloque a P' + wasN + ' (ou a P1) no mês certo.'); render(); return; }
         if (wasN) body.parcelaMes = { n: wasN, mes: null };
         if (c.parcelasValores && c.parcelasValores[ym] != null) body.parcelaValor = { mes: ym, valor: null };
         msg = 'Parcela removida de ' + labelOf(mi);
