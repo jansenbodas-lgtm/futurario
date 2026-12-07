@@ -323,7 +323,13 @@
       var body = el('tbody');
       data.forEach(function (d) {
         var tr = el('tr', null, [firstCol(d)]);
-        d.m.forEach(function (v) { tr.appendChild(el('td', { class: v ? '' : 'dash', text: v ? money(v) : '—' })); });
+        d.m.forEach(function (v, i) {
+          if (!d.c) { tr.appendChild(el('td', { class: v ? '' : 'dash', text: v ? money(v) : '—' })); return; }
+          var mi = ms[i];
+          var b = el('button', { type: 'button', class: 'rcell' + (v ? '' : ' rcell--empty'), title: v ? 'Clique para corrigir o valor ou desmarcar' : 'Clique para lançar um recebimento', text: v ? money(v) : '—' });
+          b.addEventListener('click', function () { openPay(d.c, mi, amountAt(d.c, mi)); });
+          tr.appendChild(el('td', { class: v ? '' : 'dash' }, [b]));
+        });
         tr.appendChild(el('td', { class: 'c-tot', text: money(d.tot) }));
         body.appendChild(tr);
       });
@@ -667,8 +673,13 @@
     state.pay = { c: c, mi: mi };
     var pg = c.pagamentos && c.pagamentos[ymOf(mi)];
     $('p-sub').textContent = c.nome + ' · ' + labelOf(mi) + (a ? ' · previsto ' + money(a.v) + (a.kind === 'p' ? ' (parcela ' + a.n + ')' : ' (vitalício)') : '');
-    $('p-form').elements.valor.value = pg && pg.valor != null ? String(pg.valor).replace('.', ',') : '';
-    $('p-undo').hidden = !(pg && pg.recebido);
+    var paid = !!(pg && pg.recebido);
+    var cur = paid ? (pg.valor != null ? pg.valor : (a ? a.v : null)) : null;
+    $('p-form').elements.valor.value = cur != null ? Number(cur).toFixed(2).replace('.', ',') : '';
+    $('p-title').textContent = paid ? 'Recebido em ' + labelOf(mi) : 'Lançar recebimento';
+    $('p-undo').hidden = !paid;
+    $('p-undo').textContent = 'Não recebi (desmarcar)';
+    $('p-ok').textContent = paid ? 'Salvar valor' : 'Marcar como recebido';
     var isV = a && a.kind === 'v';
     $('p-vit-wrap').hidden = !isV;
     $('p-vit').checked = false;
@@ -688,7 +699,7 @@
       if (r._status === 401) { closeDlg(pdlg); showLogin(); return; }
       if (!r.ok) return toast(r.error || 'Erro ao salvar');
       Object.assign(p.c, r.contrato); closeDlg(pdlg); render();
-      toast(recebido ? 'Marcado como recebido' : 'Recebimento desmarcado');
+      toast(recebido ? 'Recebimento salvo' : 'Recebimento desmarcado');
     });
   }
   $('p-form').addEventListener('submit', function (e) { e.preventDefault(); savePay(true); });

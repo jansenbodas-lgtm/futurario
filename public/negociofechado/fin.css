@@ -155,3 +155,8 @@ table.rules td:nth-child(4) { width: 110px; }
 .panel__head--pad h2 { margin: 0; font-size: 1.05rem; color: var(--brand); }
 table.fin.rec td.dash { color: #C2CAD6; }
 table.fin .c-tot { font-weight: 800; background: #FAFCFE; }
+
+/* Recebido no ano: células editáveis */
+table.fin.rec .rcell { all: unset; cursor: pointer; display: inline-block; padding: 2px 6px; margin: -2px -6px; border-radius: 6px; font: inherit; color: inherit; }
+table.fin.rec .rcell:hover, table.fin.rec .rcell:focus-visible { background: #EEF3FA; outline: 1px solid #B9C8DE; }
+table.fin.rec .rcell--empty { color: #C2CAD6; }
