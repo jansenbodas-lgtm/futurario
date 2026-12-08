@@ -62,6 +62,13 @@
 
   /* ---------- regra de comissão ---------- */
   function ruleOf(c) { var t = state.regras[c.tipoPessoa] || {}; return t[c.operadora] || null; }
+  /* ISS retido na fonte: tudo que aparece na tela é o valor líquido (o que realmente cai na conta).
+     No banco os valores continuam brutos; o que é digitado é líquido e convertido de volta. */
+  function issOp(op) { var m = (state.regras && state.regras.ISS) || {}; return Number(m[op]) || 0; }
+  function r2(v) { return Math.round(v * 100) / 100; }
+  function net(c, v) { var i = issOp(c.operadora); return v == null ? v : (i ? r2(v * (1 - i / 100)) : v); }
+  function gross(c, v) { var i = issOp(c.operadora); return v == null ? v : (i ? r2(v / (1 - i / 100)) : v); }
+  function pgVal(c, pg, a) { return pg.valor != null ? net(c, pg.valor) : (a ? a.v : 0); }
   function problemOf(c) {
     var hasAdj = (c.vitalicioAjustes || []).length > 0;
     if (!c.valor && !hasAdj) return 'sem valor mensal';
@@ -103,6 +110,12 @@
   }
   /** Comissão prevista de um contrato num mês: {v, kind:'p'|'v', n, manual, extra, regra} ou null */
   function amountAt(c, mi) {
+    var a = grossAt(c, mi);
+    if (!a || !issOp(c.operadora)) return a;
+    var o = Object.assign({}, a); o.v = net(c, a.v); if (a.regra != null) o.regra = net(c, a.regra); o.bruto = a.v;
+    return o;
+  }
+  function grossAt(c, mi) {
     var s = sched(c);
     if (!s) return null;
     if (c.status === 'cancelado' && c.canceladoEm && mi >= idxOf(c.canceladoEm)) return null;
@@ -288,7 +301,7 @@
       ms.forEach(function (mi, i) {
         var pg = c.pagamentos && c.pagamentos[ymOf(mi)];
         if (!pg || !pg.recebido) return;
-        var a = amountAt(c, mi), v = pg.valor != null ? pg.valor : (a ? a.v : 0);
+        var a = amountAt(c, mi), v = pgVal(c, pg, a);
         if (a && a.kind === 'p') totals[i].cp += v; else totals[i].cv += v;
         totals[i].ct += v; totals[i].rec += v; totals[i].t += v;
         row.m[i] += v; row.tot += v;
@@ -368,7 +381,7 @@
         var a = amountAt(c, mi); if (a) { if (a.kind === 'p') p += a.v; else v += a.v; }
         var pg = c.pagamentos && c.pagamentos[ymOf(mi)];
         if (pg && pg.recebido) {
-          var pv = pg.valor != null ? pg.valor : (a ? a.v : 0);
+          var pv = pgVal(c, pg, a);
           rec += pv;
           if (a && a.kind === 'p') cp += pv; else cv += pv;
         } else if (mi >= n0 && a) {
@@ -409,7 +422,7 @@
     var recebido = 0;
     list.forEach(function (c) {
       var pg = c.pagamentos && c.pagamentos[ymOf(n0)];
-      if (pg && pg.recebido) { var a = amountAt(c, n0); recebido += pg.valor != null ? pg.valor : (a ? a.v : 0); }
+      if (pg && pg.recebido) { var a = amountAt(c, n0); recebido += pgVal(c, pg, a); }
     });
     var items = [
       [money(sumMonths(list, n0, 1)), 'Previsto em ' + labelOf(n0)],
@@ -540,7 +553,7 @@
         var paid = !!(pg && pg.recebido);
         var vitMonth = isVitMonth(c, mi);
         var has = !!(a || paid);
-        var val = paid && pg.valor != null ? pg.valor : (a ? a.v : 0);
+        var val = paid ? pgVal(c, pg, a) : (a ? a.v : 0);
         var wrap = el('span', { class: 'cellw' + (paid ? ' is-paid' : (mi < n0 && a && !a.missing ? ' is-late' : '')) });
         var kind = a ? el('span', { class: 'k k--' + a.kind, text: (a.kind === 'p' ? 'P' + a.n : 'V') + (a.manual ? '✎' : '') }) : null;
         var label = has ? (a && a.missing && !paid ? 'lançar valor' : money(val)) : '—';
@@ -580,7 +593,7 @@
     });
   }
   function quickPay(c, mi, recebido, valor) {
-    patchContract(c, { pagamento: { mes: ymOf(mi), recebido: recebido, valor: valor != null ? valor : '' } }, recebido ? 'Marcado como recebido' : 'Recebimento desmarcado');
+    patchContract(c, { pagamento: { mes: ymOf(mi), recebido: recebido, valor: valor != null ? gross(c, valor) : '' } }, recebido ? 'Marcado como recebido' : 'Recebimento desmarcado');
   }
   /**
    * Editor da célula: escolhe o que é este mês (P1, P2, P3, P4…, Vitalício ou Nada) e o valor.
@@ -625,7 +638,7 @@
     function finish(save) {
       if (done) return; done = true;
       if (!save) { render(); return; }
-      var t = sel.value, raw = inp.value.trim(), v = raw ? parseBRL(raw) : null, body = {}, msg = '';
+      var t = sel.value, raw = inp.value.trim(), vNet = raw ? parseBRL(raw) : null, v = gross(c, vNet), body = {}, msg = '';
       var wasN = a && a.kind === 'p' ? a.n : null;
       if (t.charAt(0) === 'P') {
         var n = Number(t.slice(1));
@@ -635,7 +648,7 @@
         if (v == null || (regra != null && Math.abs(v - regra) < 0.005)) { if (c.parcelasValores && c.parcelasValores[ym] != null) body.parcelaValor = { mes: ym, valor: null }; }
         else body.parcelaValor = { mes: ym, valor: v };
         if (paid && v != null) body.pagamento = { mes: ym, recebido: true, valor: v };
-        msg = 'P' + n + ' em ' + labelOf(mi) + (v != null ? ': ' + money(v) : '');
+        msg = 'P' + n + ' em ' + labelOf(mi) + (vNet != null ? ': ' + money(vNet) : '');
       } else if (t === 'V') {
         if (wasN === 1) { toast('Para mudar a P1, coloque P1 no mês certo.'); render(); return; }
         var pmx = c.parcelasMeses || {};
@@ -654,7 +667,7 @@
           body.vitalicioAjustes = adj;
         }
         if (paid && v != null) body.pagamento = { mes: ym, recebido: true, valor: v };
-        msg = 'Vitalício' + (v != null ? ' ' + money(v) : '') + ' a partir de ' + labelOf(mi);
+        msg = 'Vitalício' + (vNet != null ? ' ' + money(vNet) : '') + ' a partir de ' + labelOf(mi);
       } else {
         if (wasN === 1) { toast('A P1 não pode ficar vazia: coloque P1 no mês certo.'); render(); return; }
         if (wasN && !(c.parcelasMeses || {})[wasN]) { toast('A P' + wasN + ' segue a vigência: para tirá-la daqui, coloque a P' + wasN + ' (ou a P1) no mês certo.'); render(); return; }
@@ -682,7 +695,7 @@
     var pg = c.pagamentos && c.pagamentos[ymOf(mi)];
     $('p-sub').textContent = c.nome + ' · ' + labelOf(mi) + (a ? ' · previsto ' + money(a.v) + (a.kind === 'p' ? ' (parcela ' + a.n + ')' : ' (vitalício)') : '');
     var paid = !!(pg && pg.recebido);
-    var cur = paid ? (pg.valor != null ? pg.valor : (a ? a.v : null)) : null;
+    var cur = paid ? pgVal(c, pg, a) : null;
     $('p-form').elements.valor.value = cur != null ? Number(cur).toFixed(2).replace('.', ',') : '';
     $('p-title').textContent = paid ? 'Recebido em ' + labelOf(mi) : 'Lançar recebimento';
     $('p-undo').hidden = !paid;
@@ -696,11 +709,12 @@
   }
   function savePay(recebido) {
     var p = state.pay; if (!p) return;
-    var v = $('p-form').elements.valor.value.trim();
+    var raw = $('p-form').elements.valor.value.trim();
+    var v = raw ? gross(p.c, parseBRL(raw)) : '';
     var body = { pagamento: { mes: ymOf(p.mi), recebido: recebido, valor: v } };
-    if (recebido && v && !$('p-vit-wrap').hidden && $('p-vit').checked) {
+    if (recebido && v !== '' && !$('p-vit-wrap').hidden && $('p-vit').checked) {
       var adj = (p.c.vitalicioAjustes || []).filter(function (x) { return x.desde !== ymOf(p.mi); });
-      adj.push({ desde: ymOf(p.mi), valor: parseBRL(v) });
+      adj.push({ desde: ymOf(p.mi), valor: v });
       body.vitalicioAjustes = adj;
     }
     api('/contratos/' + p.c.id, { method: 'PATCH', body: JSON.stringify(body) }).then(function (r) {
@@ -765,12 +779,14 @@
   /* Editor das alterações de valor do vitalício */
   function vitRuleText() {
     var f = cform.elements, r = (state.regras[f.tipoPessoa.value] || {})[f.operadora.value], v = parseBRL(f.valor.value);
-    if (!r || !r.vitalicio) return 'Pela regra: sem vitalício para esta operadora/tipo. Você pode lançar um valor abaixo.';
-    return 'Pela regra: ' + pct(r.vitalicio) + '% de ' + money(v) + ' = ' + money(v * r.vitalicio / 100) + '/mês (depois das parcelas).';
+    var iss = issOp(f.operadora.value), issTxt = iss ? ' Valores líquidos (já descontado ISS de ' + pct(iss) + '%).' : '';
+    if (!r || !r.vitalicio) return 'Pela regra: sem vitalício para esta operadora/tipo. Você pode lançar um valor abaixo.' + issTxt;
+    return 'Pela regra: ' + pct(r.vitalicio) + '% de ' + money(v) + ' = ' + money(net({ operadora: f.operadora.value }, v * r.vitalicio / 100)) + '/mês (depois das parcelas).' + issTxt;
   }
   function vitRow(a) {
     var m = el('input', { type: 'month', 'aria-label': 'A partir de', value: (a && a.desde) || ymOf(nowIdx()) });
-    var v = el('input', { inputmode: 'decimal', 'aria-label': 'Valor do vitalício', placeholder: 'R$ 0,00', value: a && a.valor != null ? String(Number(a.valor).toFixed(2)).replace('.', ',') : '' });
+    var fop = { operadora: cform.elements.operadora.value };
+    var v = el('input', { inputmode: 'decimal', 'aria-label': 'Valor do vitalício', placeholder: 'R$ 0,00', value: a && a.valor != null ? String(Number(net(fop, a.valor)).toFixed(2)).replace('.', ',') : '' });
     var rm = el('button', { type: 'button', class: 'benef__rm', 'aria-label': 'Remover alteração', text: '×' });
     var row = el('div', { class: 'vit__row' }, [el('span', { class: 'vit__lbl', text: 'A partir de' }), m, el('span', { class: 'vit__lbl', text: 'R$' }), v, rm]);
     rm.addEventListener('click', function () { row.remove(); preview(); });
@@ -785,7 +801,7 @@
   function vitGet() {
     return Array.prototype.map.call($('c-vit-rows').children, function (r) {
       var i = r.querySelectorAll('input');
-      return { desde: i[0].value, valor: parseBRL(i[1].value) };
+      return { desde: i[0].value, valor: gross({ operadora: cform.elements.operadora.value }, parseBRL(i[1].value)) };
     }).filter(function (a) { return /^\d{4}-\d{2}$/.test(a.desde) && a.valor > 0; });
   }
   $('c-vit-add').addEventListener('click', function () { vitRow(null).focus(); });
@@ -822,12 +838,15 @@
     document.querySelectorAll('[data-rt]').forEach(function (b) { b.classList.toggle('is-active', b.dataset.rt === state.rulesTab); });
     var tb = $('r-body'); tb.textContent = '';
     var ops = state.operadoras.slice();
-    Object.keys(draft[state.rulesTab]).forEach(function (o) { if (ops.indexOf(o) === -1) ops.push(o); });
+    Object.keys(draft[state.rulesTab]).concat(Object.keys(draft.ISS || {})).forEach(function (o) { if (ops.indexOf(o) === -1) ops.push(o); });
     ops.forEach(function (op) {
       var r = draft[state.rulesTab][op] || { parcelas: [], vitalicio: 0 };
       var ip = el('input', { value: r.parcelas.map(pct).join('; '), placeholder: 'ex.: 100, 100, 100', 'aria-label': 'Parcelas ' + op });
       var iv = el('input', { value: r.vitalicio ? String(r.vitalicio).replace('.', ',') : '', placeholder: '0', inputmode: 'decimal', 'aria-label': 'Vitalício ' + op });
       var im = el('input', { value: r.vitalicioMeses ? String(r.vitalicioMeses) : '', placeholder: 'sempre', inputmode: 'numeric', 'aria-label': 'Meses de vitalício ' + op });
+      draft.ISS = draft.ISS || {};
+      var ii = el('input', { value: draft.ISS[op] ? String(draft.ISS[op]).replace('.', ',') : '', placeholder: '0', inputmode: 'decimal', 'aria-label': 'ISS retido ' + op, title: 'ISS que a operadora já desconta na fonte (vale para PF e PJ). Deixe vazio quando você paga o ISS por DARF.' });
+      ii.addEventListener('change', function () { var x = parseFloat(ii.value.replace(',', '.')) || 0; if (x > 0) draft.ISS[op] = x; else delete draft.ISS[op]; });
       function upd() {
         var parc = ip.value.split(ip.value.indexOf(';') !== -1 ? /\s*;\s*/ : /[,\s]+/).map(function (x) { return parseFloat(x.replace(',', '.')); }).filter(function (n) { return isFinite(n) && n >= 0; });
         var vit = parseFloat(iv.value.replace(',', '.')) || 0;
@@ -836,7 +855,7 @@
         else delete draft[state.rulesTab][op];
       }
       ip.addEventListener('change', upd); iv.addEventListener('change', upd); im.addEventListener('change', upd);
-      tb.appendChild(el('tr', null, [el('td', { text: op }), el('td', null, [ip]), el('td', null, [iv]), el('td', null, [im])]));
+      tb.appendChild(el('tr', null, [el('td', { text: op }), el('td', null, [ip]), el('td', null, [iv]), el('td', null, [im]), el('td', null, [ii])]));
     });
   }
   $('open-rules').addEventListener('click', function () {
