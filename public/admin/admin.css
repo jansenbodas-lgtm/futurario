@@ -210,3 +210,4 @@ td textarea { width: 220px; min-height: 54px; resize: vertical; font-size: .85re
 .gerr { color: var(--danger); font-size: .9rem; }
 .gok { color: #1B7A3E; font-size: .9rem; }
 .tabs__count:empty { display: none; }
+.tag--g { background: #E8F0FE; border-color: #C6DAFC; color: #1A4FA0; font-weight: 700; }

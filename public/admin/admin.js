@@ -73,8 +73,10 @@
     return sel;
   }
   function originTags(l) {
-    var tags = [l.origem, l.utm_source, l.utm_campaign].filter(Boolean).map(function (t) { return el('span', { class: 'tag', text: t }); });
-    if (l.gclid) tags.push(el('span', { class: 'tag', text: 'Google Ads' }));
+    var g = l.google;
+    var tags = [l.origem, g ? '' : l.utm_source, g ? '' : l.utm_campaign].filter(Boolean).map(function (t) { return el('span', { class: 'tag', text: t }); });
+    if (g && g.campanha) tags.push(el('span', { class: 'tag tag--g', text: '🔎 ' + g.campanha + (g.conjunto && g.conjunto !== g.campanha ? ' · ' + g.conjunto : ''), title: 'Google Ads' + (g.palavra ? ' · palavra: ' + g.palavra : '') }));
+    else if (l.gclid) tags.push(el('span', { class: 'tag', text: 'Google Ads' }));
     if (l.fbclid) tags.push(el('span', { class: 'tag', text: 'Meta Ads' }));
     return tags;
   }
@@ -376,8 +378,20 @@
     info.textContent = '';
     [['Telefone', l.telefone], ['E-mail', l.email], ['Tipo de plano', l.tipoPlano], ['Vidas', l.vidas], ['Origem', l.origem],
      ['Fonte / campanha', [l.utm_source, l.utm_medium, l.utm_campaign].filter(Boolean).join(' / ')],
-     ['Anúncio', l.gclid ? 'Google Ads' : (l.fbclid ? 'Meta Ads' : '')], ['Aniversário', l.aniversario ? l.aniversario.split('-').reverse().join('/') : ''], ['Cidade', l.cidade], ['Página', l.pagina], ['Entrou em', fmtDate(l.criadoEm)]]
+     ['Anúncio', l.gclid || (l.google && l.google.campanha) ? 'Google Ads' : (l.fbclid ? 'Meta Ads' : '')],
+     ['Campanha Google', l.google ? l.google.campanha : ''], ['Grupo de anúncios', l.google ? l.google.conjunto : ''], ['Palavra-chave', l.google ? l.google.palavra : ''], ['Aniversário', l.aniversario ? l.aniversario.split('-').reverse().join('/') : ''], ['Cidade', l.cidade], ['Página', l.pagina], ['Entrou em', fmtDate(l.criadoEm)]]
       .forEach(function (p) { if (p[1]) { info.appendChild(el('dt', { text: p[0] })); info.appendChild(el('dd', { text: p[1] })); } });
+    // lead do Google sem UTM do anúncio: descobre a campanha pelo clique (gclid)
+    if (l.gclid && !l.google && !l._gTried) {
+      l._gTried = true;
+      api('/google/origem/' + l.id).then(function (r) {
+        if (!r.ok || !r.google || state.current !== l) return;
+        l.google = r.google;
+        [['Campanha Google', r.google.campanha], ['Grupo de anúncios', r.google.conjunto], ['Palavra-chave', r.google.palavra]].forEach(function (p) {
+          if (p[1]) { info.appendChild(el('dt', { text: p[0] })); info.appendChild(el('dd', { text: p[1] })); }
+        });
+      }).catch(function () {});
+    }
     var sel = $('d-status');
     sel.textContent = '';
     STAGES.forEach(function (s) { var o = el('option', { value: s.id, text: s.label }); if (s.id === l.status) o.selected = true; sel.appendChild(o); });

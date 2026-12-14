@@ -158,10 +158,35 @@ export async function onRequest({ request, env, params }) {
     return json({ ok: true, lead }, 201);
   }
 
-  if (route.startsWith('/google/')) return rotasGoogle(route, method, request, env, new URL(request.url));
+  if (route.startsWith('/google/') && !route.startsWith('/google/origem/')) return rotasGoogle(route, method, request, env, new URL(request.url));
 
   if (route === '/leads' && method === 'GET') {
-    return json({ ok: true, leads: await listLeads(env), statuses: STATUSES });
+    const leads = await listLeads(env);
+    // nome da campanha / grupo / palavra do Google (pelos UTMs do anúncio; nomes em cache por 6 h)
+    if (googleEnabled(env) && leads.some((l) => /google/i.test(l.utm_source || ''))) {
+      try {
+        const nomes = await nomesGoogle(env);
+        leads.forEach((l) => {
+          if (l.google) return;
+          const c = conjuntoDoLead(nomes, l);
+          if (c) l.google = { ...c, palavra: l.utm_term || '' };
+        });
+      } catch (_) { /* sem Google agora: mostra só os UTMs */ }
+    }
+    return json({ ok: true, leads, statuses: STATUSES });
+  }
+
+  const og = route.match(/^\/google\/origem\/([0-9a-f-]{36})$/);
+  if (og && method === 'GET') {
+    if (!googleEnabled(env)) return json({ ok: true, google: null });
+    const key = await findLeadKey(env, og[1]);
+    if (!key) return json({ ok: false, error: 'Lead não encontrado.' }, 404);
+    const lead = await env.LEADS.get(key, 'json');
+    try {
+      const o = await origemGoogle(env, { ...lead, created_at: lead.criadoEm });
+      if (o && o.fonte !== 'link do anúncio') { lead.google = o; await env.LEADS.put(key, JSON.stringify(lead)); }
+      return json({ ok: true, google: o || null });
+    } catch (err) { return json({ ok: false, error: err.message }); }
   }
 
   if (route === '/leads.csv' && method === 'GET') {
