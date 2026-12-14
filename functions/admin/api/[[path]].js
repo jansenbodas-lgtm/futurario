@@ -3,7 +3,7 @@ import {
   json, clean, readJSON, STATUSES, SESSION_TTL_S, safeEqual, createSession, isAuthed,
   sessionCookie, listLeads, findLeadKey, toCSV, rateLimited, adminPassword, normalizeStatus, leadKey, applyLeadPatch, upsertContractFromLead, inferTipoPessoa,
 } from '../../../lib/cf.js';
-import { adsHeaders, erroGoogleAds, googleEnabled, buscarConversoes, relatorioGoogle, analiseCampanha, enviarEtapaGoogle, customerId, setConfig } from '../../../lib/google.js';
+import { gaql, nomesGoogle, conjuntoDoLead, origemGoogle, adsHeaders, erroGoogleAds, googleEnabled, buscarConversoes, relatorioGoogle, analiseCampanha, enviarEtapaGoogle, customerId, setConfig } from '../../../lib/google.js';
 import { listarSugestoes, criarSugestao, aplicarSugestao, recusarSugestao } from '../../../lib/sugestoes.js';
 
 // etapas do CRM que viram conversão no Google Ads (ação de conversão "Importação" com este nome)
@@ -33,7 +33,19 @@ async function rotasGoogle(route, method, request, env, url) {
     try {
       const map = await buscarConversoes(env);
       await setConfig(env.LEADS, 'google_conversoes', map);
-      return json({ ok: true, conta: customerId(env), conversoes: Object.entries(map).map(([nome, v]) => ({ nome, id: v.id, tipo: v.tipo })), etapas: GOOGLE_ETAPAS });
+      // tag do site: qual ação de conversão usa o rótulo configurado no Cloudflare (Secret id_google_ads)
+      const rot = String(env.id_google_ads || env.GOOGLE_ADS_LABEL || '').trim().split('/').pop();
+      const site = { id: 'AW-854308397', rotulo: rot, acao: null };
+      try {
+        const web = await gaql(env, "SELECT conversion_action.name, conversion_action.status, conversion_action.primary_for_goal, conversion_action.tag_snippets FROM conversion_action WHERE conversion_action.type = 'WEBPAGE' AND conversion_action.status = 'ENABLED'");
+        site.tags = web.map((x) => {
+          const c = x.conversionAction || {}, m = JSON.stringify(c.tagSnippets || []).match(/AW-(\d+)\/([A-Za-z0-9_-]+)/);
+          const t = { nome: c.name, principal: c.primaryForGoal === true, conta_tag: m ? 'AW-' + m[1] : '', rotulo: m ? m[2] : '' };
+          if (m && m[2] === rot) site.acao = c.name;
+          return t;
+        });
+      } catch (e) { site.erro = e.message; }
+      return json({ ok: true, conta: customerId(env), conversoes: Object.entries(map).map(([nome, v]) => ({ nome, id: v.id, tipo: v.tipo })), etapas: GOOGLE_ETAPAS, site });
     } catch (err) {
       // diagnóstico: quais contas este login enxerga e o erro completo
       const diag = {};
