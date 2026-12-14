@@ -3,7 +3,7 @@ import {
   json, clean, readJSON, STATUSES, SESSION_TTL_S, safeEqual, createSession, isAuthed,
   sessionCookie, listLeads, findLeadKey, toCSV, rateLimited, adminPassword, normalizeStatus, leadKey, applyLeadPatch, upsertContractFromLead, inferTipoPessoa,
 } from '../../../lib/cf.js';
-import { googleEnabled, buscarConversoes, relatorioGoogle, analiseCampanha, enviarEtapaGoogle, customerId, setConfig } from '../../../lib/google.js';
+import { adsHeaders, erroGoogleAds, googleEnabled, buscarConversoes, relatorioGoogle, analiseCampanha, enviarEtapaGoogle, customerId, setConfig } from '../../../lib/google.js';
 import { listarSugestoes, criarSugestao, aplicarSugestao, recusarSugestao } from '../../../lib/sugestoes.js';
 
 // etapas do CRM que viram conversão no Google Ads (ação de conversão "Importação" com este nome)
@@ -34,7 +34,19 @@ async function rotasGoogle(route, method, request, env, url) {
       const map = await buscarConversoes(env);
       await setConfig(env.LEADS, 'google_conversoes', map);
       return json({ ok: true, conta: customerId(env), conversoes: Object.entries(map).map(([nome, v]) => ({ nome, id: v.id, tipo: v.tipo })), etapas: GOOGLE_ETAPAS });
-    } catch (err) { return json({ ok: false, error: err.message }); }
+    } catch (err) {
+      // diagnóstico: quais contas este login enxerga e o erro completo
+      const diag = {};
+      try {
+        const v = env.GOOGLE_ADS_API_VERSION || 'v26';
+        const r = await fetch(`https://googleads.googleapis.com/${v}/customers:listAccessibleCustomers`, { headers: await adsHeaders(env) });
+        const d = await r.json().catch(() => ({}));
+        diag.contas = r.ok ? (d.resourceNames || []).map((x) => x.split('/')[1]) : erroGoogleAds(d, r.status);
+        const r2 = await fetch(`https://googleads.googleapis.com/${v}/customers/${customerId(env)}/googleAds:search`, { method: 'POST', headers: await adsHeaders(env), body: JSON.stringify({ query: 'SELECT customer.id FROM customer' }) });
+        diag.detalhe = r2.ok ? 'ok' : erroGoogleAds(await r2.json().catch(() => ({})), r2.status);
+      } catch (e) { diag.falha = e.message; }
+      return json({ ok: false, error: err.message, diag });
+    }
   }
   if (!googleEnabled(env)) return json({ ok: false, error: SEM_GOOGLE }, 400);
   try {
