@@ -2,6 +2,8 @@
 name = "futurario"
 main = "worker.js"
 compatibility_date = "2026-11-01"
+# mantém as variáveis cadastradas no painel do Cloudflare ao publicar
+keep_vars = true
 
 # Site estático (landing page + painel /admin)
 [assets]
@@ -17,3 +19,9 @@ id = "7db82a8e071c4fb6948cd04a44a96205"
 
 # ADMIN_PASSWORD e SESSION_SECRET NÃO ficam aqui:
 # cadastre-os como "Secret" em Settings > Variables and Secrets do Worker no painel do Cloudflare.
+
+# Google Ads (CRM > 📈 Google Ads): conta "Planos de Saúde" 732-274-5923.
+# A conexão usa os Secrets GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET e GOOGLE_REFRESH_TOKEN
+# (e, se o Google pedir, GOOGLE_ADS_DEVELOPER_TOKEN), cadastrados no painel do Cloudflare.
+[vars]
+GOOGLE_ADS_CUSTOMER_ID = "7322745923"

@@ -183,3 +183,30 @@ td textarea { width: 220px; min-height: 54px; resize: vertical; font-size: .85re
 .benef__rm:hover { color: var(--danger); background: #FDECEC; }
 .benef__add { justify-self: start; padding: 7px 12px; font-size: .84rem; }
 @media (max-width: 700px) { .benef__row { grid-template-columns: 1fr 1fr; } .benef__row input:first-child { grid-column: 1 / -1; } }
+
+/* Google Ads */
+.sheet--xl { width: min(980px, 100% - 24px); }
+.gbadge { background: var(--accent); color: #fff; border-radius: 999px; padding: 0 7px; font-size: .72rem; margin-left: 6px; }
+.ghint { margin: 0; color: var(--muted); font-size: .88rem; line-height: 1.5; }
+.grow { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; margin-bottom: 10px; }
+.grow label { display: grid; gap: 4px; font-weight: 700; font-size: .85rem; }
+.gsug { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-bottom: 12px; display: grid; gap: 8px; }
+.gsug h4 { margin: 0; color: var(--brand); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.gsug .st { background: var(--bg); border-radius: 999px; padding: 2px 9px; font-size: .75rem; color: var(--muted); font-weight: 700; }
+.gsug .st--pendente { background: #FFEDE3; color: var(--accent-ink); }
+.gsug .st--aplicada { background: #E6F6EC; color: #1B7A3E; }
+.gsug .motivo { background: var(--bg); border-radius: 10px; padding: 10px 12px; font-size: .88rem; white-space: pre-wrap; }
+.gsug label { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; font-size: .9rem; }
+.gsug details { margin-left: 26px; font-size: .82rem; }
+.gsug pre { white-space: pre-wrap; background: var(--bg); padding: 10px; border-radius: 10px; max-height: 40vh; overflow: auto; }
+.gsug .acoes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.gsug .msg { margin-right: auto; font-size: .85rem; }
+.gsug .res { font-size: .85rem; padding: 6px 10px; border-radius: 8px; background: var(--bg); }
+.gsug .res.ok { background: #E6F6EC; } .gsug .res.no { background: #FDECEC; }
+.gtab { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.gtab th, .gtab td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.gtab th:first-child, .gtab td:first-child { text-align: left; white-space: normal; }
+.gwrap { overflow: auto; max-height: 45vh; margin-bottom: 14px; }
+.gerr { color: var(--danger); font-size: .9rem; }
+.gok { color: #1B7A3E; font-size: .9rem; }
+.tabs__count:empty { display: none; }

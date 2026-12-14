@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex, nofollow">
   <title>CRM Futura Rio</title>
   <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/admin/admin.css?v=2026-11-26f">
+  <link rel="stylesheet" href="/admin/admin.css?v=2026-12-14a">
 </head>
 <body>
 
@@ -32,6 +32,7 @@
     </div>
     <div class="bar__actions">
       <button class="btn btn--accent" id="new-lead" type="button">+ Novo lead</button>
+      <button class="btn btn--ghost" id="g-open" type="button" title="Campanhas do Google Ads: sugestões para aplicar, relatório e conexão">📈 Google Ads<span class="gbadge" id="g-n" hidden></span></button>
       <a class="btn btn--ghost" href="/negociofechado/" target="_blank" rel="noopener">💰 Negócio Fechado</a>
       <a class="btn btn--ghost" href="/admin/api/leads.csv">Exportar CSV</a>
       <button class="btn btn--ghost" id="refresh" type="button">Atualizar</button>
@@ -159,6 +160,30 @@
   </form>
 </dialog>
 
+<!-- GOOGLE ADS -->
+<dialog id="g-dialog" class="sheet sheet--xl" aria-labelledby="g-title">
+  <div class="sheet__body">
+    <button class="sheet__close" type="button" id="g-close" aria-label="Fechar">×</button>
+    <h2 id="g-title">Google Ads · conta 732-274-5923</h2>
+    <div class="tabs" role="tablist">
+      <button type="button" class="tabs__btn is-active" data-gtab="sug">Sugestões <span class="tabs__count" id="g-cnt"></span></button>
+      <button type="button" class="tabs__btn" data-gtab="rel">Relatório</button>
+      <button type="button" class="tabs__btn" data-gtab="con">Conexão</button>
+    </div>
+    <section data-gpane="sug" id="g-sug"></section>
+    <section data-gpane="rel" hidden>
+      <div class="grow"><label>Período <select id="g-dias"><option value="7">7 dias</option><option value="30" selected>30 dias</option><option value="90">90 dias</option></select></label><button type="button" class="btn btn--ghost" id="g-rel-go">Atualizar</button></div>
+      <div id="g-rel"></div>
+    </section>
+    <section data-gpane="con" hidden>
+      <p class="ghint">O CRM fala direto com o Google Ads: as campanhas e mudanças que o Claude prepara aparecem em <b>Sugestões</b> e só vão para o Google quando você clica em <b>Aplicar</b> (antes o CRM faz um teste completo; se o Google recusar algo, nada muda). Campanhas novas nascem <b>pausadas</b>.</p>
+      <p class="ghint">Quando um lead que veio de anúncio do Google muda de etapa (Cotação enviada, Negociando, Aguardando vigência, Negócio fechado), o CRM avisa o Google (conversões <code>CRM_CotacaoEnviada</code>, <code>CRM_Negociando</code>, <code>CRM_AguardandoVigencia</code>, <code>CRM_NegocioFechado</code>), para ele aprender a trazer leads parecidos.</p>
+      <button type="button" class="btn btn--primary btn--auto" id="g-test">Testar conexão com o Google Ads</button>
+      <div id="g-con"></div>
+    </section>
+  </div>
+</dialog>
+
 <!-- NOVO LEAD (manual) -->
 <dialog id="new-dialog" class="sheet" aria-labelledby="n-title">
   <form class="sheet__body" id="new-form" novalidate>
@@ -222,5 +247,6 @@
 
 <script src="/admin/benef.js?v=2026-11-26f" defer></script>
 <script src="/admin/admin.js?v=2026-11-26f" defer></script>
+<script src="/admin/google.js?v=2026-12-14a" defer></script>
 </body>
 </html>

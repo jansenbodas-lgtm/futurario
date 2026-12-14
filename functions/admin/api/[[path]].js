@@ -3,6 +3,82 @@ import {
   json, clean, readJSON, STATUSES, SESSION_TTL_S, safeEqual, createSession, isAuthed,
   sessionCookie, listLeads, findLeadKey, toCSV, rateLimited, adminPassword, normalizeStatus, leadKey, applyLeadPatch, upsertContractFromLead, inferTipoPessoa,
 } from '../../../lib/cf.js';
+import { googleEnabled, buscarConversoes, relatorioGoogle, analiseCampanha, enviarEtapaGoogle, customerId, setConfig } from '../../../lib/google.js';
+import { listarSugestoes, criarSugestao, aplicarSugestao, recusarSugestao } from '../../../lib/sugestoes.js';
+
+// etapas do CRM que viram conversão no Google Ads (ação de conversão "Importação" com este nome)
+const GOOGLE_ETAPAS = {
+  cotacao_enviada: 'CRM_CotacaoEnviada', negociando: 'CRM_Negociando',
+  aguardando_vigencia: 'CRM_AguardandoVigencia', fechado: 'CRM_NegocioFechado',
+};
+async function etapaParaGoogle(env, lead) {
+  const nome = GOOGLE_ETAPAS[lead.status];
+  if (!nome || !googleEnabled(env) || !lead.gclid) return;
+  try {
+    const r = await enviarEtapaGoogle(env, { ...lead, created_at: lead.criadoEm, telefone_digitos: String(lead.telefone || '').replace(/\D/g, '') }, nome);
+    const em = new Date().toISOString();
+    if (r.ok) lead.historico.push({ em, tipo: 'google', texto: `Google Ads: ${nome} enviado` });
+    else if (r.error) lead.historico.push({ em, tipo: 'google', texto: `Google Ads: falha ao enviar ${nome} (${r.error})` });
+    else if (r.skipped) lead.historico.push({ em, tipo: 'google', texto: `Google Ads: ${nome} não enviado (${r.motivo})` });
+  } catch (err) {
+    lead.historico.push({ em: new Date().toISOString(), tipo: 'google', texto: `Google Ads: falha (${err.message})` });
+  }
+}
+const SEM_GOOGLE = 'Google Ads ainda não conectado (faltam os Secrets GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET e GOOGLE_REFRESH_TOKEN no Worker futurario).';
+
+async function rotasGoogle(route, method, request, env, url) {
+  const p = route.split('/').filter(Boolean); // ['google', ...]
+  if (p[1] === 'teste' && method === 'GET') {
+    if (!googleEnabled(env)) return json({ ok: false, error: SEM_GOOGLE });
+    try {
+      const map = await buscarConversoes(env);
+      await setConfig(env.LEADS, 'google_conversoes', map);
+      return json({ ok: true, conta: customerId(env), conversoes: Object.entries(map).map(([nome, v]) => ({ nome, id: v.id, tipo: v.tipo })), etapas: GOOGLE_ETAPAS });
+    } catch (err) { return json({ ok: false, error: err.message }); }
+  }
+  if (!googleEnabled(env)) return json({ ok: false, error: SEM_GOOGLE }, 400);
+  try {
+    if (p[1] === 'relatorio' && method === 'GET') {
+      const dias = Math.min(Math.max(parseInt(url.searchParams.get('dias') || '30', 10) || 30, 1), 90);
+      const de = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('de') || '') ? url.searchParams.get('de') : undefined;
+      const ate = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('ate') || '') ? url.searchParams.get('ate') : undefined;
+      // gclids dos leads por dia, para ligar cada lead à campanha
+      const leads = await listLeads(env);
+      const gclidsPorDia = {};
+      leads.filter((l) => l.gclid).forEach((l) => { const d = String(l.criadoEm).slice(0, 10); (gclidsPorDia[d] = gclidsPorDia[d] || []).push(l.gclid); });
+      const rel = await relatorioGoogle(env, { dias, de, ate, gclidsPorDia });
+      const porCamp = {};
+      leads.forEach((l) => {
+        const c = l.gclid && rel.gclidCampanha[l.gclid];
+        if (!c) return;
+        const o = porCamp[c.id] = porCamp[c.id] || { leads: 0, cotacao: 0, negociando: 0, fechados: 0 };
+        o.leads++;
+        if (['cotacao_enviada', 'negociando', 'aguardando_vigencia', 'fechado'].includes(l.status)) o.cotacao++;
+        if (['negociando', 'aguardando_vigencia', 'fechado'].includes(l.status)) o.negociando++;
+        if (['aguardando_vigencia', 'fechado'].includes(l.status)) o.fechados++;
+      });
+      rel.campanhas.forEach((c) => Object.assign(c, porCamp[c.id] || { leads: 0, cotacao: 0, negociando: 0, fechados: 0 }));
+      delete rel.gclidCampanha;
+      return json({ ok: true, ...rel });
+    }
+    if (p[1] === 'analise' && method === 'GET') {
+      const dias = Math.min(Math.max(parseInt(url.searchParams.get('dias') || '30', 10) || 30, 1), 90);
+      return json({ ok: true, ...(await analiseCampanha(env, url.searchParams.get('campanha') || '', dias)) });
+    }
+    if (p[1] === 'sugestoes') {
+      if (p.length === 2 && method === 'GET') return json(await listarSugestoes(env));
+      if (p.length === 2 && method === 'POST') return json(await criarSugestao(env, await readJSON(request, 300000)), 201);
+      const sid = Number(p[2]);
+      if (!Number.isInteger(sid) || sid <= 0) return json({ ok: false, error: 'ID inválido.' }, 400);
+      if (p[3] === 'aplicar' && method === 'POST') { const b = await readJSON(request); return json(await aplicarSugestao(env, sid, b.itens)); }
+      if (p[3] === 'testar' && method === 'POST') { const b = await readJSON(request); return json(await aplicarSugestao(env, sid, b.itens, { soTeste: true })); }
+      if (p[3] === 'recusar' && method === 'POST') return json(await recusarSugestao(env, sid));
+    }
+  } catch (err) {
+    return json({ ok: false, error: err.message }, 400);
+  }
+  return json({ ok: false, error: 'Rota não encontrada.' }, 404);
+}
 
 export async function onRequest({ request, env, params }) {
   if (!env.LEADS) return json({ ok: false, error: 'Armazenamento não configurado (KV LEADS).' }, 500);
@@ -58,6 +134,8 @@ export async function onRequest({ request, env, params }) {
     return json({ ok: true, lead }, 201);
   }
 
+  if (route.startsWith('/google/')) return rotasGoogle(route, method, request, env, new URL(request.url));
+
   if (route === '/leads' && method === 'GET') {
     return json({ ok: true, leads: await listLeads(env), statuses: STATUSES });
   }
@@ -83,12 +161,14 @@ export async function onRequest({ request, env, params }) {
       try { body = await readJSON(request); } catch (_) { return json({ ok: false }, 400); }
       const lead = await env.LEADS.get(key, 'json');
       lead.status = normalizeStatus(lead.status);
+      const antes = lead.status;
       const err = applyLeadPatch(lead, body);
       if (err) return json({ ok: false, error: err }, 422);
       if (lead.status === 'fechado') {
         const r = await upsertContractFromLead(env, lead);
         if (r === 'criado') lead.historico.push({ em: lead.atualizadoEm, tipo: 'contrato', texto: 'Copiado para o Negócio Fechado (acompanhamento de comissões)' });
       }
+      if (lead.status !== antes) await etapaParaGoogle(env, lead);
       await env.LEADS.put(key, JSON.stringify(lead));
       return json({ ok: true, lead });
     }
