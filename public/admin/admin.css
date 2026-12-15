@@ -226,3 +226,11 @@ td textarea { width: 220px; min-height: 54px; resize: vertical; font-size: .85re
 .r-filtro { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; font-size: .85rem; }
 .r-filtro input[type=search] { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; min-width: 200px; }
 .r-tag { display: inline-block; font-size: .72rem; padding: 1px 7px; border-radius: 999px; background: var(--bg); color: var(--muted); font-weight: 700; }
+#r-dialog .sheet__body > * { min-width: 0; max-width: 100%; }
+#r-dialog .gwrap { max-width: 100%; }
+#r-dialog .gtab th { position: sticky; top: 0; background: #fff; }
+.r-filtro label { display: flex; gap: 6px; align-items: center; font-weight: 600; margin: 0; }
+.r-filtro label input { width: auto; margin: 0; }
+#r-body .gtab th:nth-child(-n+3), #r-body .gtab td:nth-child(-n+3) { text-align: left; white-space: normal; }
+.rcards { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 600px) { .rcards { grid-template-columns: repeat(2, 1fr); } }

@@ -81,8 +81,11 @@ async function rotasGoogle(route, method, request, env, url) {
       if (Array.isArray(r.grupos)) r.grupos.forEach((g) => Object.assign(g, porGrupo[g.id] || zero));
       if (Array.isArray(r.palavras)) r.palavras.forEach((k) => Object.assign(k, porPalavra[k.grupo_id + '|' + k.texto.toLowerCase()] || zero));
       r.leads = leads.length;
-      r.leads_lista = leads.slice(0, 100).map((l) => ({ id: l.id, nome: l.nome, criadoEm: l.criadoEm, status: l.status,
-        campanha: (l.google && l.google.campanha) || l.utm_campaign || '', grupo: (l.google && l.google.conjunto) || l.utm_content || '', palavra: (l.google && l.google.palavra) || l.utm_term || '' }));
+      const nC = {}, nG = {};
+      if (Array.isArray(r.campanhas)) r.campanhas.forEach((c) => { nC[c.id] = c.nome; });
+      if (Array.isArray(r.grupos)) r.grupos.forEach((g) => { nG[g.id] = g.nome; });
+      r.leads_lista = leads.sort((a, b) => (a.criadoEm < b.criadoEm ? 1 : -1)).slice(0, 100).map((l) => ({ id: l.id, nome: l.nome, criadoEm: l.criadoEm, status: l.status,
+        campanha: (l.google && l.google.campanha) || nC[l.utm_campaign] || l.utm_campaign || '', grupo: (l.google && l.google.conjunto) || nG[l.utm_content] || l.utm_content || '', palavra: (l.google && l.google.palavra) || l.utm_term || '' }));
       return json({ ok: true, ...r });
     }
     if (p[1] === 'relatorio' && method === 'GET') {
