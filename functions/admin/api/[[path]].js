@@ -3,7 +3,7 @@ import {
   json, clean, readJSON, STATUSES, SESSION_TTL_S, safeEqual, createSession, isAuthed,
   sessionCookie, listLeads, findLeadKey, toCSV, rateLimited, adminPassword, normalizeStatus, leadKey, applyLeadPatch, upsertContractFromLead, inferTipoPessoa,
 } from '../../../lib/cf.js';
-import { gaql, nomesGoogle, conjuntoDoLead, origemGoogle, adsHeaders, erroGoogleAds, googleEnabled, buscarConversoes, relatorioGoogle, analiseCampanha, enviarEtapaGoogle, customerId, setConfig } from '../../../lib/google.js';
+import { gaql, nomesGoogle, conjuntoDoLead, origemGoogle, adsHeaders, erroGoogleAds, googleEnabled, buscarConversoes, relatorioGoogle, painelGoogle, analiseCampanha, enviarEtapaGoogle, customerId, setConfig } from '../../../lib/google.js';
 import { listarSugestoes, criarSugestao, aplicarSugestao, recusarSugestao } from '../../../lib/sugestoes.js';
 
 // etapas do CRM que viram conversão no Google Ads (ação de conversão "Importação" com este nome)
@@ -62,6 +62,29 @@ async function rotasGoogle(route, method, request, env, url) {
   }
   if (!googleEnabled(env)) return json({ ok: false, error: SEM_GOOGLE }, 400);
   try {
+    // Relatório Google (botão próprio no CRM): campanhas, grupos, palavras, termos, dia a dia + leads do CRM
+    if (p[1] === 'painel' && method === 'GET') {
+      const dias = Math.min(Math.max(parseInt(url.searchParams.get('dias') || '7', 10) || 7, 1), 365);
+      const ok = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : undefined;
+      const r = await painelGoogle(env, { dias, de: ok(url.searchParams.get('de')), ate: ok(url.searchParams.get('ate')) });
+      // leads do CRM no período que vieram do Google (pelos parâmetros do anúncio)
+      const ini = new Date(r.de + 'T00:00:00-03:00').getTime(), fim = new Date(r.ate + 'T23:59:59-03:00').getTime();
+      const AV = ['cotacao_enviada', 'negociando', 'aguardando_vigencia', 'fechado'];
+      const leads = (await listLeads(env)).filter((l) => {
+        const t = new Date(l.criadoEm).getTime();
+        return t >= ini && t <= fim && (l.gclid || /google/i.test(l.utm_source || ''));
+      });
+      const conta = (chave) => { const o = {}; leads.forEach((l) => { const k = chave(l); if (!k) return; const x = o[k] = o[k] || { leads: 0, cotacao: 0, fechados: 0 }; x.leads++; if (AV.includes(l.status)) x.cotacao++; if (['aguardando_vigencia', 'fechado'].includes(l.status)) x.fechados++; }); return o; };
+      const porCamp = conta((l) => l.utm_campaign || (l.google && l.google.campanha_id)), porGrupo = conta((l) => l.utm_content), porPalavra = conta((l) => l.utm_term && l.utm_content ? l.utm_content + '|' + String(l.utm_term).toLowerCase() : '');
+      const zero = { leads: 0, cotacao: 0, fechados: 0 };
+      if (Array.isArray(r.campanhas)) r.campanhas.forEach((c) => Object.assign(c, porCamp[c.id] || zero));
+      if (Array.isArray(r.grupos)) r.grupos.forEach((g) => Object.assign(g, porGrupo[g.id] || zero));
+      if (Array.isArray(r.palavras)) r.palavras.forEach((k) => Object.assign(k, porPalavra[k.grupo_id + '|' + k.texto.toLowerCase()] || zero));
+      r.leads = leads.length;
+      r.leads_lista = leads.slice(0, 100).map((l) => ({ id: l.id, nome: l.nome, criadoEm: l.criadoEm, status: l.status,
+        campanha: (l.google && l.google.campanha) || l.utm_campaign || '', grupo: (l.google && l.google.conjunto) || l.utm_content || '', palavra: (l.google && l.google.palavra) || l.utm_term || '' }));
+      return json({ ok: true, ...r });
+    }
     if (p[1] === 'relatorio' && method === 'GET') {
       const dias = Math.min(Math.max(parseInt(url.searchParams.get('dias') || '30', 10) || 30, 1), 90);
       const de = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('de') || '') ? url.searchParams.get('de') : undefined;

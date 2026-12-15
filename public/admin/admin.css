@@ -211,3 +211,18 @@ td textarea { width: 220px; min-height: 54px; resize: vertical; font-size: .85re
 .gok { color: #1B7A3E; font-size: .9rem; }
 .tabs__count:empty { display: none; }
 .tag--g { background: #E8F0FE; border-color: #C6DAFC; color: #1A4FA0; font-weight: 700; }
+
+/* Relatório Google */
+.rcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 4px 0 14px; }
+.rcard { background: var(--bg); border-radius: 12px; padding: 10px 12px; }
+.rcard b { display: block; font-size: 1.15rem; color: var(--brand); }
+.rcard span { font-size: .78rem; color: var(--muted); }
+.rcard--hl { background: #FFEDE3; }
+#r-body { padding-top: 12px; }
+#r-body .gwrap { max-height: 55vh; }
+.gtab tr.r-ruim td { background: #FFF4F0; }
+.gtab tr.r-bom td { background: #EEF9F1; }
+.gtab td.r-txt { text-align: left; white-space: normal; }
+.r-filtro { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; font-size: .85rem; }
+.r-filtro input[type=search] { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; min-width: 200px; }
+.r-tag { display: inline-block; font-size: .72rem; padding: 1px 7px; border-radius: 999px; background: var(--bg); color: var(--muted); font-weight: 700; }

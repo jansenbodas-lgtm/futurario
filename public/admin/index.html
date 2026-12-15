@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex, nofollow">
   <title>CRM Futura Rio</title>
   <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/admin/admin.css?v=2026-12-14b">
+  <link rel="stylesheet" href="/admin/admin.css?v=2026-12-15a">
 </head>
 <body>
 
@@ -33,6 +33,7 @@
     <div class="bar__actions">
       <button class="btn btn--accent" id="new-lead" type="button">+ Novo lead</button>
       <button class="btn btn--ghost" id="g-open" type="button" title="Campanhas do Google Ads: sugestões para aplicar, relatório e conexão">📈 Google Ads<span class="gbadge" id="g-n" hidden></span></button>
+      <button class="btn btn--ghost" id="r-open" type="button" title="Como estão as campanhas: gasto, cliques, palavras e termos pesquisados">📊 Relatório Google</button>
       <a class="btn btn--ghost" href="/negociofechado/" target="_blank" rel="noopener">💰 Negócio Fechado</a>
       <a class="btn btn--ghost" href="/admin/api/leads.csv">Exportar CSV</a>
       <button class="btn btn--ghost" id="refresh" type="button">Atualizar</button>
@@ -184,6 +185,37 @@
   </div>
 </dialog>
 
+<!-- RELATÓRIO GOOGLE -->
+<dialog id="r-dialog" class="sheet sheet--xl" aria-labelledby="r-title">
+  <div class="sheet__body">
+    <button class="sheet__close" type="button" id="r-close" aria-label="Fechar">×</button>
+    <h2 id="r-title">📊 Relatório Google Ads</h2>
+    <div class="grow">
+      <label>Período
+        <select id="r-per">
+          <option value="hoje">Hoje</option><option value="ontem">Ontem</option>
+          <option value="7" selected>Últimos 7 dias</option><option value="14">Últimos 14 dias</option>
+          <option value="30">Últimos 30 dias</option><option value="mes">Este mês</option><option value="90">Últimos 90 dias</option>
+          <option value="livre">Escolher datas…</option>
+        </select>
+      </label>
+      <label class="r-livre" hidden>De <input type="date" id="r-de"></label>
+      <label class="r-livre" hidden>Até <input type="date" id="r-ate"></label>
+      <button type="button" class="btn btn--ghost" id="r-go">Atualizar</button>
+    </div>
+    <div id="r-resumo"></div>
+    <div class="tabs" role="tablist">
+      <button type="button" class="tabs__btn is-active" data-rtab="camp">Campanhas</button>
+      <button type="button" class="tabs__btn" data-rtab="grupos">Grupos</button>
+      <button type="button" class="tabs__btn" data-rtab="palavras">Palavras-chave</button>
+      <button type="button" class="tabs__btn" data-rtab="termos">Termos pesquisados</button>
+      <button type="button" class="tabs__btn" data-rtab="dias">Dia a dia</button>
+      <button type="button" class="tabs__btn" data-rtab="leads">Leads</button>
+    </div>
+    <div id="r-body"></div>
+  </div>
+</dialog>
+
 <!-- NOVO LEAD (manual) -->
 <dialog id="new-dialog" class="sheet" aria-labelledby="n-title">
   <form class="sheet__body" id="new-form" novalidate>
@@ -247,6 +279,7 @@
 
 <script src="/admin/benef.js?v=2026-11-26f" defer></script>
 <script src="/admin/admin.js?v=2026-12-14b" defer></script>
-<script src="/admin/google.js?v=2026-12-14a" defer></script>
+<script src="/admin/google.js?v=2026-12-15a" defer></script>
+<script src="/admin/relatorio-google.js?v=2026-12-15a" defer></script>
 </body>
 </html>
