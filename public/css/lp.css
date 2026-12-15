@@ -39,3 +39,5 @@
   .depo-head .google-proof { justify-content: center; }
 }
 .depo-head { margin-bottom: 28px; }
+.foto img[src*="empresaria"] { object-position: 50% 10%; }
+.lp .photo-frame img[src*="notebook"] { object-position: center 0%; }
