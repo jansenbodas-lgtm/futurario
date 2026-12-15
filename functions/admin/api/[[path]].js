@@ -85,6 +85,31 @@ async function rotasGoogle(route, method, request, env, url) {
       delete rel.gclidCampanha;
       return json({ ok: true, ...rel });
     }
+    // Planejador de palavras-chave (somente leitura): volume, concorrência e lance para o topo
+    if (p[1] === 'palavras' && method === 'POST') {
+      const b = await readJSON(request, 50000);
+      const v = env.GOOGLE_ADS_API_VERSION || 'v26';
+      const geo = (Array.isArray(b.locais) && b.locais.length ? b.locais : ['1001773']).slice(0, 10).map((g) => 'geoTargetConstants/' + String(g).replace(/\D/g, ''));
+      const base = { language: 'languageConstants/1014', geoTargetConstants: geo, keywordPlanNetwork: 'GOOGLE_SEARCH' };
+      const fx = (m) => Math.round(Number(m || 0) / 10000) / 100;
+      const map = (r) => ({ texto: r.text, buscas_mes: Number((r.keywordMetrics || r.keywordIdeaMetrics || {}).avgMonthlySearches || 0),
+        concorrencia: (r.keywordMetrics || r.keywordIdeaMetrics || {}).competition || '', indice: Number((r.keywordMetrics || r.keywordIdeaMetrics || {}).competitionIndex || 0),
+        topo_min: fx((r.keywordMetrics || r.keywordIdeaMetrics || {}).lowTopOfPageBidMicros), topo_max: fx((r.keywordMetrics || r.keywordIdeaMetrics || {}).highTopOfPageBidMicros) });
+      const out = {};
+      if (Array.isArray(b.exatas) && b.exatas.length) {
+        const r = await fetch(`https://googleads.googleapis.com/${v}/customers/${customerId(env)}:generateKeywordHistoricalMetrics`, { method: 'POST', headers: await adsHeaders(env), body: JSON.stringify({ ...base, keywords: b.exatas.slice(0, 1000) }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(erroGoogleAds(d, r.status));
+        out.exatas = (d.results || []).map(map);
+      }
+      if (Array.isArray(b.sementes) && b.sementes.length) {
+        const r = await fetch(`https://googleads.googleapis.com/${v}/customers/${customerId(env)}:generateKeywordIdeas`, { method: 'POST', headers: await adsHeaders(env), body: JSON.stringify({ ...base, keywordSeed: { keywords: b.sementes.slice(0, 20) }, pageSize: 300 }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(erroGoogleAds(d, r.status));
+        out.ideias = (d.results || []).map(map);
+      }
+      return json({ ok: true, ...out });
+    }
     if (p[1] === 'analise' && method === 'GET') {
       const dias = Math.min(Math.max(parseInt(url.searchParams.get('dias') || '30', 10) || 30, 1), 90);
       return json({ ok: true, ...(await analiseCampanha(env, url.searchParams.get('campanha') || '', dias)) });
