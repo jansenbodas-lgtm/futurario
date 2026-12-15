@@ -43,3 +43,24 @@
 .lp .photo-frame img[src*="notebook"] { object-position: center 0%; }
 .lp .logos--3 { display: grid; grid-template-columns: repeat(3, 1fr); max-width: 760px; margin-left: auto; margin-right: auto; }
 @media (max-width: 560px) { .lp .logos--3 { grid-template-columns: 1fr; max-width: 300px; } }
+
+/* Primeira dobra simples */
+.hero--simples { padding: 48px 0 56px; }
+.hero--simples .hero__grid { align-items: center; }
+.hero--simples h1 { font-size: clamp(2.2rem, 4.2vw, 3.4rem); line-height: 1.1; margin: 0 0 16px; }
+.hero--simples .lead { font-size: 1.2rem; max-width: 30em; margin: 0 0 28px; }
+.hero--simples .hero__cta .btn { font-size: 1.15rem; padding: 18px 34px; }
+.confianca { list-style: none; padding: 0; margin: 22px 0 0; display: flex; flex-wrap: wrap; gap: 8px 22px; color: var(--muted); font-size: .95rem; }
+.confianca li { display: flex; align-items: center; gap: 6px; }
+.confianca li + li::before { content: "•"; color: var(--accent); margin-right: 16px; }
+.hero__foto { margin: 0; border-radius: 28px; overflow: hidden; box-shadow: var(--shadow-lg); aspect-ratio: 1 / 1; max-width: 480px; justify-self: center; width: 100%; }
+.hero__foto img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; display: block; }
+.hero__foto img[src*="casal-60"] { object-position: 40% 30%; }
+@media (max-width: 860px) {
+  .hero--simples { padding: 28px 0 36px; text-align: center; }
+  .hero--simples .lead { margin-left: auto; margin-right: auto; }
+  .hero--simples .hero__cta .btn { width: 100%; justify-content: center; }
+  .confianca { justify-content: center; }
+  .hero__foto { aspect-ratio: 16 / 10; margin-top: 8px; }
+}
+@media (max-width: 480px) { .confianca li + li::before { display: none; } .confianca { gap: 4px 14px; font-size: .85rem; } }
