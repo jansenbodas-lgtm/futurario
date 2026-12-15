@@ -67,3 +67,4 @@
 .hero__foto img[src*="homem-pensativo"] { object-position: center 8%; }
 .hero__foto img[src*="executiva"] { object-position: center 12%; }
 .hero__foto img[src*="casal-idosos"] { object-position: center 15%; }
+.foto img[src*="homem-pensativo"] { object-position: center 5%; } .foto img[src*="casal-60"] { object-position: 35% 20%; }
