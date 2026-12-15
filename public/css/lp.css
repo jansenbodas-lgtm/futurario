@@ -41,3 +41,5 @@
 .depo-head { margin-bottom: 28px; }
 .foto img[src*="empresaria"] { object-position: 50% 10%; }
 .lp .photo-frame img[src*="notebook"] { object-position: center 0%; }
+.lp .logos--3 { display: grid; grid-template-columns: repeat(3, 1fr); max-width: 760px; margin-left: auto; margin-right: auto; }
+@media (max-width: 560px) { .lp .logos--3 { grid-template-columns: 1fr; max-width: 300px; } }
