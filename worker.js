@@ -12,6 +12,14 @@ export default {
     const url = new URL(request.url);
     const p = url.pathname;
 
+    // Endereço curto do CRM: /crm (qualquer maiúscula/minúscula) mostra o mesmo painel de /admin/
+    if (/^\/crm\/?$/i.test(p)) {
+      if (!p.endsWith('/') && p !== '/crm') return Response.redirect(new URL('/crm', url), 301);
+      const r = await env.ASSETS.fetch(new Request(new URL('/admin/', url), request));
+      if (r.status >= 300 && r.status < 400) return env.ASSETS.fetch(new Request(new URL('/admin/index.html', url), request));
+      return r;
+    }
+
     if (p === '/api/leads') {
       if (request.method !== 'POST') return json({ ok: false, error: 'Método não permitido.' }, 405);
       return createLead({ request, env, ctx });
