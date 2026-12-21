@@ -1,0 +1,108 @@
+/* Estilo das propostas Futura Rio (A4). Base + componentes. */
+@page{size:A4;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Helvetica Neue",Arial,sans-serif;color:#1d2a3a;font-size:13px;line-height:1.45;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pg{width:210mm;height:297mm;padding:14mm 14mm 12mm;position:relative;page-break-after:always;overflow:hidden}
+.pg:last-child{page-break-after:auto}
+.top{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #0a6e5c;padding-bottom:8px;margin-bottom:14px}
+.top img{height:38px}.top span{font-size:11px;color:#5b6b7c;text-align:right}
+h1{font-size:28px;line-height:1.15;color:#0a3d62;margin-bottom:6px}
+h2{font-size:20px;color:#0a3d62;margin:4px 0 8px}
+h3{font-size:15px;margin-bottom:6px}
+.sub{font-size:14px;color:#44566a;margin-bottom:12px}
+.fam{display:flex;gap:8px;margin:10px 0 14px}
+.fam div{flex:1;background:#eef6f4;border-radius:10px;padding:10px;text-align:center;font-size:12px}
+.fam b{display:block;font-size:22px}
+.dor{background:#fff4e5;border-left:6px solid #f08c00;border-radius:8px;padding:12px 14px;margin:10px 0 14px;font-size:13.5px}
+.dor b{color:#b35c00}
+.two{display:flex;gap:12px}
+.two>div{flex:1}
+.card{border:2px solid #d7e0e8;border-radius:14px;padding:14px;position:relative;background:#fff}
+.card.as{border-color:#e4007c}.card.kl{border-color:#2a8c4a}
+.card .logo{height:34px;margin-bottom:6px}
+.price{font-size:34px;font-weight:800;color:#0a3d62;line-height:1}
+.price small{font-size:13px;font-weight:600;color:#5b6b7c}
+.tbl{width:100%;border-collapse:collapse;margin:8px 0;font-size:12.5px}
+.tbl td{padding:4px 0;border-bottom:1px dashed #d7e0e8}.tbl td:last-child{text-align:right;font-weight:700}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:3px 8px;border-radius:20px;margin:2px 2px 0 0}
+.g{background:#e3f5e9;color:#1e6b38}.o{background:#ffefd9;color:#a35400}.b{background:#e5f0fb;color:#1a4f86}.r{background:#fde4e4;color:#a11d1d}
+.ped{background:linear-gradient(135deg,#fff0f7,#eef6ff);border:3px solid #ff7eb3;border-radius:16px;padding:14px;margin-bottom:12px}
+.ped h2{color:#c2185b}
+.hl{list-style:none}
+.hl li{background:#fff;border-radius:10px;padding:8px 10px;margin-bottom:7px;border:1px solid #f3c6da;font-size:12.5px}
+.hl li b{font-size:13.5px;display:block}
+.hl li .ico{float:left;font-size:22px;margin-right:8px;line-height:1.2}
+.perto{border:2px solid #0a6e5c;background:#eef6f4}
+.note{font-size:11px;color:#5b6b7c;margin-top:6px}
+.honest{background:#f3f4f7;border-radius:10px;padding:10px 12px;font-size:12.5px;margin-top:8px}
+.big{font-size:15px}
+.lst{list-style:none;columns:2;column-gap:12px;font-size:11.5px;line-height:1.3}
+.lst li{display:inline-block;width:100%;break-inside:avoid;padding:1px 0 1px 16px;position:relative}
+.lst li:before{content:"🏥";position:absolute;left:-2px;font-size:10px;top:4px}
+.box{border-radius:12px;padding:12px;background:#f7f9fb;border:1px solid #e1e7ee}
+.tl{display:flex;gap:6px;margin:8px 0}
+.tl div{flex:1;text-align:center;border-radius:10px;padding:8px 4px;font-size:11.5px}
+.tl b{display:block;font-size:15px}
+.cta{background:#0a6e5c;color:#fff;border-radius:16px;padding:16px;display:flex;align-items:center;gap:14px;margin-top:12px}
+.cta img{width:78px;height:78px;border-radius:50%;object-fit:cover;border:3px solid #fff}
+.cta b{font-size:18px;display:block}
+.urg{border:2px dashed #d9480f;border-radius:12px;padding:12px;background:#fff8f3}
+.urg li{margin:4px 0 4px 18px}
+.foot{position:absolute;bottom:8mm;left:14mm;right:14mm;font-size:9.5px;color:#7b8a99;border-top:1px solid #e1e7ee;padding-top:5px}
+.win{background:#0a6e5c;color:#fff;font-size:11px;font-weight:700;border-radius:20px;padding:3px 10px;position:absolute;top:-11px;right:12px}
+.three{display:flex;gap:9px}.three>div{flex:1;min-width:0}
+.card.am{border-color:#1b3f8f}.card.lv{border-color:#ff6a13}.card.pt{border-color:#0046c0}
+.three .price{font-size:26px}.three .card{padding:11px}.three .card h3{font-size:13px}
+.three .tbl{font-size:11.5px}
+.acc{display:inline-block;font-size:11px;font-weight:800;padding:3px 8px;border-radius:6px;margin-bottom:6px}
+.ap{background:#0a6e5c;color:#fff}.en{background:#dfe6ee;color:#33475b}
+.feat{list-style:none;font-size:11.5px;margin-top:6px}.feat li{padding:3px 0;border-bottom:1px dashed #e1e7ee}
+.vit{background:linear-gradient(135deg,#0a3d62,#0a6e5c);color:#fff;border-radius:16px;padding:16px;margin-bottom:12px}
+.vit h2{color:#fff;font-size:22px}.vit .chips span{display:inline-block;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);border-radius:20px;padding:4px 10px;margin:4px 4px 0 0;font-size:12px;font-weight:700}
+.vit .ok{display:flex;gap:8px;margin-top:10px}.vit .ok div{flex:1;background:#fff;color:#0a3d62;border-radius:10px;padding:8px;text-align:center;font-weight:800;font-size:13px}
+.three .hl li{font-size:11.5px;padding:7px 8px}.three .hl li b{font-size:12.5px}
+.three .lst{columns:1;font-size:11px}
+.cmp{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}
+.cmp th,.cmp td{padding:7px 6px;border-bottom:1px solid #e1e7ee;text-align:center}
+.cmp th{background:#0a3d62;color:#fff;font-size:12px}.cmp td:first-child,.cmp th:first-child{text-align:left}
+.cmp tr:nth-child(even) td{background:#f7f9fb}
+.card.md{border-color:#0b6b3a}.card.pv{border-color:#00539b}
+.three3{display:flex;gap:9px}.three3>div{flex:1}
+.three3 .card{padding:11px}.three3 .price{font-size:24px}.three3 h3{font-size:13.5px}
+.eco{background:#e3f5e9;border-radius:10px;padding:7px 8px;margin-top:6px;font-size:12px;color:#1e6b38}
+.eco b{font-size:17px;display:block}
+.hoje{background:#fde4e4;border:2px solid #c92a2a;border-radius:14px;padding:10px 14px;display:flex;align-items:center;gap:14px;margin-bottom:10px}
+.hoje .v{font-size:30px;font-weight:900;color:#a11d1d;white-space:nowrap}
+.promo{display:inline-block;background:#ffe8a3;color:#7a4b00;font-weight:800;font-size:10.5px;padding:3px 8px;border-radius:20px;margin-top:4px}
+.copa{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+.copa th{background:#0a3d62;color:#fff;padding:8px;text-align:center}.copa td{padding:8px;border-bottom:1px solid #e1e7ee;text-align:center}
+.copa td:first-child,.copa th:first-child{text-align:left}.copa tr:nth-child(even) td{background:#f7f9fb}
+.z{color:#1e6b38;font-weight:800}.r{color:#a11d1d;font-weight:800}
+.big2{font-size:34px;font-weight:900;color:#1e6b38;line-height:1}
+.taq{background:linear-gradient(135deg,#0a3d62,#0a6e5c);color:#fff;border-radius:16px;padding:14px;margin-bottom:12px}
+.taq h2{color:#fff}
+.tg{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.tg>div{width:calc(50% - 4px);background:#fff;color:#1d2a3a;border-radius:12px;padding:10px}
+.tg h3{font-size:14px;margin-bottom:4px}.tg li{list-style:none;font-size:11.8px;padding:4px 0;border-bottom:1px dashed #e1e7ee}
+.ps{display:inline-block;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:10px;background:#e3f5e9;color:#1e6b38;margin-left:3px}
+.hh{display:inline-block;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:10px;background:#fff1d6;color:#8a5300;margin-left:3px}
+.leg{display:flex;gap:8px;margin:8px 0}.leg>div{flex:1;border-radius:12px;padding:9px 11px;font-size:12px}
+.mdlogo,.pvlogo{height:34px}
+
+/* Componentes extras: cards 2x2 (.g2), etiquetas de parto (.flag/.flagok), Unimed em texto (.unlogo), alerta vermelho (.noob) */
+.g2{display:flex;flex-wrap:wrap;gap:9px}.g2>div{width:calc(50% - 5px)}
+.g2 .card{padding:11px}.g2 .price{font-size:26px}.g2 h3{font-size:13.5px}
+.card.un{border-color:#00995d}.card.am{border-color:#1b3f8f}.card.lv{border-color:#ff6a13}
+.unlogo{font-weight:900;font-size:26px;color:#00995d;letter-spacing:-.5px;height:34px;display:inline-block}
+.noob{background:#fde4e4;border:3px solid #c92a2a;border-radius:14px;padding:12px 14px;margin-top:12px}
+.noob h3{color:#a11d1d;font-size:16px}
+.taq{background:linear-gradient(135deg,#0a3d62,#0a6e5c);color:#fff;border-radius:16px;padding:14px;margin-bottom:12px}
+.taq h2{color:#fff}
+.tg{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.tg>div{width:calc(50% - 4px);background:#fff;color:#1d2a3a;border-radius:12px;padding:10px}
+.tg h3{font-size:14px;margin-bottom:4px}.tg li{list-style:none;font-size:12px;padding:3px 0;border-bottom:1px dashed #e1e7ee}
+.tg li b{font-size:12.5px}
+.copa{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+.copa th{background:#0a3d62;color:#fff;padding:8px;text-align:center}.copa td{padding:8px;border-bottom:1px solid #e1e7ee;text-align:center}
+.copa td:first-child,.copa th:first-child{text-align:left}.copa tr:nth-child(even) td{background:#f7f9fb}
+.z{color:#1e6b38;font-weight:800}
+.flag{display:inline-block;font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:20px;background:#fde4e4;color:#a11d1d}
+.flagok{display:inline-block;font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:20px;background:#e3f5e9;color:#1e6b38}
