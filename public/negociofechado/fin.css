@@ -160,3 +160,16 @@ table.fin .c-tot { font-weight: 800; background: #FAFCFE; }
 table.fin.rec .rcell { all: unset; cursor: pointer; display: inline-block; padding: 2px 6px; margin: -2px -6px; border-radius: 6px; font: inherit; color: inherit; }
 table.fin.rec .rcell:hover, table.fin.rec .rcell:focus-visible { background: #EEF3FA; outline: 1px solid #B9C8DE; }
 table.fin.rec .rcell--empty { color: #C2CAD6; }
+
+/* Falta receber no mês */
+.kpis li.kpi-falta { cursor: pointer; border-color: #F5D78A; border-left-color: #E0A100; background: #FFF9EC; }
+.kpis li.kpi-falta strong { color: #9A5B00; }
+.falta { background: #fff; border: 1px solid #F5D78A; border-radius: 12px; padding: 12px 14px; margin: -4px 0 16px; }
+.falta__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-bottom: 8px; font-size: .92rem; }
+.falta__head span { color: #6b7785; font-size: .8rem; }
+.falta__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }
+.falta__list button { width: 100%; display: grid; grid-template-columns: 1fr auto; grid-template-areas: "nome valor" "op valor"; gap: 0 10px; align-items: center; text-align: left; background: #FAFBFC; border: 1px solid #E3E8EE; border-radius: 10px; padding: 7px 10px; cursor: pointer; font: inherit; color: inherit; }
+.falta__list button:hover { border-color: #F5D78A; background: #FFF9EC; }
+.falta__nome { grid-area: nome; font-weight: 600; font-size: .86rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.falta__op { grid-area: op; color: #6b7785; font-size: .75rem; }
+.falta__list strong { grid-area: valor; font-size: .9rem; white-space: nowrap; }

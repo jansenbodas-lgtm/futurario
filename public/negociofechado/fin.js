@@ -267,6 +267,7 @@
     document.querySelectorAll('.vtabs__btn').forEach(function (b) { b.classList.toggle('is-on', b.dataset.v === state.view); b.setAttribute('aria-selected', b.dataset.v === state.view ? 'true' : 'false'); });
     document.querySelectorAll('.only-prev').forEach(function (e) { e.hidden = state.view !== 'prev'; });
     document.querySelectorAll('.only-rec').forEach(function (e) { e.hidden = state.view !== 'rec'; });
+    if (state.view !== 'prev' && $('falta')) $('falta').hidden = true;
     if (state.view === 'prev') $('warn').hidden = true;
   }
   document.querySelectorAll('.vtabs__btn').forEach(function (b) {
@@ -424,16 +425,65 @@
       var pg = c.pagamentos && c.pagamentos[ymOf(n0)];
       if (pg && pg.recebido) { var a = amountAt(c, n0); recebido += pgVal(c, pg, a); }
     });
+    var falta = pendentesDoMes(list, n0), faltaTot = 0;
+    falta.forEach(function (x) { faltaTot += x.a.v; });
     var items = [
       [money(sumMonths(list, n0, 1)), 'Previsto em ' + labelOf(n0)],
       [money(recebido), 'Recebido em ' + labelOf(n0)],
+      [money(faltaTot), 'Falta receber em ' + labelOf(n0) + ' · ' + falta.length + ' contrato' + (falta.length === 1 ? '' : 's'), 'falta'],
       [money(sumMonths(list, n0 + 1, 3)), 'Próximos 3 meses'],
       [money(sumMonths(list, n0, 12)), 'Próximos 12 meses'],
       [money(vitRec), 'Vitalício recorrente / mês'],
       [String(list.filter(function (c) { return c.status === 'ativo'; }).length), 'Contratos ativos']
     ];
     var ul = $('kpis'); ul.textContent = '';
-    items.forEach(function (it) { ul.appendChild(el('li', null, [el('strong', { text: it[0] }), el('span', { text: it[1] })])); });
+    items.forEach(function (it) {
+      var li = el('li', it[2] ? { class: 'kpi-' + it[2] } : null, [el('strong', { text: it[0] }), el('span', { text: it[1] })]);
+      if (it[2] === 'falta' && falta.length) {
+        li.tabIndex = 0; li.setAttribute('role', 'button'); li.title = 'Ver quem falta pagar';
+        var tg = function () { var b = $('falta'); b.hidden = !b.hidden; };
+        li.addEventListener('click', tg);
+        li.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tg(); } });
+      }
+      ul.appendChild(li);
+    });
+    renderFalta(falta, n0, faltaTot);
+  }
+
+  /** Contratos com comissão prevista no mês e ainda não marcados como recebidos */
+  function pendentesDoMes(list, mi) {
+    var out = [];
+    list.forEach(function (c) {
+      var a = amountAt(c, mi);
+      if (!a || !(a.v > 0)) return;
+      var pg = c.pagamentos && c.pagamentos[ymOf(mi)];
+      if (pg && pg.recebido) return;
+      out.push({ c: c, a: a });
+    });
+    return out.sort(function (x, y) { return y.a.v - x.a.v; });
+  }
+  function renderFalta(falta, mi, tot) {
+    var box = $('falta');
+    if (!box) return;
+    var aberto = !box.hidden;
+    box.textContent = '';
+    if (!falta.length) { box.hidden = true; return; }
+    box.appendChild(el('div', { class: 'falta__head' }, [
+      el('strong', { text: 'Falta receber em ' + labelOf(mi) + ': ' + money(tot) }),
+      el('span', { text: 'Clique no cliente para lançar o recebimento' })
+    ]));
+    var ul = el('ul', { class: 'falta__list' });
+    falta.forEach(function (x) {
+      var b = el('button', { type: 'button' }, [
+        el('span', { class: 'falta__nome', text: x.c.nome }),
+        el('span', { class: 'falta__op', text: (x.c.operadora || '') + (x.a.kind === 'p' ? ' · parcela ' + x.a.n : ' · vitalício') }),
+        el('strong', { text: money(x.a.v) })
+      ]);
+      b.addEventListener('click', function () { openPay(x.c, mi, x.a); });
+      ul.appendChild(el('li', null, [b]));
+    });
+    box.appendChild(ul);
+    box.hidden = !aberto;
   }
 
   function renderWarn(list) {
