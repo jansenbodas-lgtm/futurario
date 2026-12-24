@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Disparo WhatsApp · Futura Rio</title>
+<link rel="stylesheet" href="/admin/admin.css?v=2026-11-26f">
+<style>
+  .wrap { max-width: 980px; margin: 0 auto; padding: 20px 16px 60px; }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; color: var(--brand-900); }
+  .lead { color: var(--muted); margin: 0 0 18px; }
+  .card2 { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  .card2 h2 { font-size: 1.02rem; margin: 0 0 8px; color: var(--brand-900); }
+  .card2 p.help { color: var(--muted); font-size: .86rem; margin: 0 0 8px; }
+  textarea { width: 100%; min-height: 120px; resize: vertical; }
+  #msg { min-height: 190px; }
+  .acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+  .prev { white-space: pre-wrap; background: #E7FFDB; border-radius: 10px; padding: 10px 12px; font-size: .9rem; min-height: 120px; }
+  .prog { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .prog .meter { flex: 1; min-width: 160px; height: 10px; background: var(--line); border-radius: 10px; overflow: hidden; }
+  .prog .meter i { display: block; height: 100%; background: var(--wa); width: 0; transition: width .3s; }
+  .big { font-size: 1.05rem; padding: 14px 22px; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; min-width: 0; }
+  th, td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+  th { color: var(--muted); font-weight: 600; font-size: .8rem; }
+  tr.sent td { color: var(--muted); }
+  tr.sent td.st { color: #1E9E55; font-weight: 700; }
+  tr.next td { background: #FFF6E9; }
+  td.act { text-align: right; white-space: nowrap; width: 1%; }
+  td.act .btn { padding: 6px 10px; }
+  .pill { display: inline-block; font-size: .75rem; padding: 2px 8px; border-radius: 20px; background: var(--bg); }
+  .bad { color: var(--danger); font-size: .85rem; }
+  .tip { background: #EEF4FB; border: 1px solid #CFE0F3; border-radius: 12px; padding: 10px 12px; font-size: .86rem; color: #1a3a63; }
+  .x { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 1rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>📣 Disparo pelo WhatsApp</h1>
+  <p class="lead">Cole a lista, ajuste a mensagem e clique em <b>Enviar próximo</b>. O WhatsApp Web abre na conversa com a mensagem pronta e o nome da pessoa: é só apertar enviar.</p>
+
+  <div class="card2">
+    <h2>1. Quem vai receber</h2>
+    <p class="help">Uma pessoa por linha, com nome e telefone, em qualquer formato. Ex.: <code>Maria Souza 21 99999-1234</code> ou <code>João; (21) 98888-7777</code>. Sem nome também funciona.</p>
+    <textarea id="lista" placeholder="Dona Claudete (21) 98188-4488&#10;Mariana Fausto 21 99876-5432"></textarea>
+    <div class="acts">
+      <button class="btn btn--primary btn--auto" id="add">Adicionar à fila</button>
+      <span style="color:var(--muted)">ou puxar do CRM:</span>
+      <select id="st">
+        <option value="cotacao_enviada">Cotação enviada</option>
+        <option value="primeiro_contato">Primeiro contato</option>
+        <option value="negociando">Negociando</option>
+        <option value="aguardando_vigencia">Aguardando vigência</option>
+        <option value="fechado">Fechado</option>
+        <option value="sem_contato">Sem contato</option>
+        <option value="">Todos</option>
+      </select>
+      <button class="btn btn--ghost" id="crm">Puxar do CRM</button>
+      <span id="addInfo" class="pill" hidden></span>
+    </div>
+  </div>
+
+  <div class="card2 grid2">
+    <div>
+      <h2>2. Mensagem</h2>
+      <p class="help">Use <code>{nome}</code> onde entra o primeiro nome. Se a pessoa estiver sem nome, o <code>, {nome}</code> some sozinho.</p>
+      <textarea id="msg"></textarea>
+      <div class="acts"><button class="btn btn--ghost" id="reset">Voltar à mensagem de Natal</button></div>
+    </div>
+    <div>
+      <h2>Como vai chegar</h2>
+      <div class="prev" id="prev"></div>
+    </div>
+  </div>
+
+  <div class="card2">
+    <h2>3. Enviar</h2>
+    <div class="prog">
+      <button class="btn btn--wa big" id="next">Enviar próximo ▶</button>
+      <div class="meter"><i id="bar"></i></div>
+      <b id="count">0 de 0</b>
+    </div>
+    <p class="tip" style="margin-top:10px">💡 Deixe o WhatsApp Web aberto e conectado. A conversa abre sempre na mesma aba: confira, aperte <b>enviar</b> e volte aqui para o próximo. Faça com calma, com uma pausa entre as mensagens, para o WhatsApp não achar que é spam.</p>
+    <div style="overflow-x:auto;margin-top:10px">
+      <table>
+        <thead><tr><th>#</th><th>Nome</th><th>Telefone</th><th>Situação</th><th></th></tr></thead>
+        <tbody id="tb"></tbody>
+      </table>
+    </div>
+    <div class="acts">
+      <button class="btn btn--ghost" id="unsent">Desmarcar todos como enviados</button>
+      <button class="btn btn--danger" id="clear">Limpar a fila</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var NATAL = '🎄 Olá, {nome}! Aqui é a Carla, da Futura Rio Corretora.\n\nPassando para desejar a você e à sua família um *Feliz Natal* cheio de paz, saúde e momentos especiais. 💚\n\nObrigada pela confiança neste ano. Em 2027, conte comigo para cuidar do que é mais importante: a saúde de quem você ama.\n\nUm grande abraço e boas festas! ✨\nCarla Jansen · (21) 98379-9691';
+  var K = 'fr-disparo-v1';
+  var st = { fila: [], msg: NATAL };
+  try { var s = JSON.parse(localStorage.getItem(K) || 'null'); if (s && s.fila) st = s; } catch (e) {}
+  function save() { try { localStorage.setItem(K, JSON.stringify(st)); } catch (e) {} }
+  var $ = function (id) { return document.getElementById(id); };
+
+  function normTel(t) {
+    var d = String(t || '').replace(/\D/g, '');
+    if (d.length === 10 || d.length === 11) d = '55' + d;
+    if ((d.length === 12 || d.length === 13) && d.indexOf('55') === 0) return d;
+    return null;
+  }
+  function fmtTel(d) { var n = d.slice(2); return '(' + n.slice(0, 2) + ') ' + n.slice(2, n.length - 4) + '-' + n.slice(-4); }
+  function cap(w) { return w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : w; }
+  function primeiro(nome) {
+    var w = String(nome || '').replace(/\(.*?\)/g, ' ').trim().split(/\s+/).filter(Boolean);
+    if (!w.length) return '';
+    var t = /^(dona|dna|d\.|sr\.?|sra\.?|seu|dr\.?|dra\.?)$/i;
+    if (t.test(w[0]) && w[1]) return (w[0].toLowerCase() === 'd.' ? 'Dona' : cap(w[0])) + ' ' + cap(w[1]);
+    return cap(w[0]);
+  }
+  function texto(p) {
+    var n = primeiro(p.nome), m = st.msg;
+    if (!n) m = m.replace(/,\s*\{nome\}/g, '').replace(/\{nome\}/g, '');
+    return m.replace(/\{nome\}/g, n);
+  }
+  function addPessoas(arr) {
+    var have = {}, add = 0, dup = 0;
+    st.fila.forEach(function (p) { have[p.tel] = 1; });
+    arr.forEach(function (p) { if (!p.tel) return; if (have[p.tel]) { dup++; return; } have[p.tel] = 1; st.fila.push({ nome: p.nome, tel: p.tel, ok: false }); add++; });
+    save(); render();
+    var i = $('addInfo'); i.hidden = false; i.textContent = add + ' adicionado(s)' + (dup ? ' · ' + dup + ' repetido(s) ignorado(s)' : '');
+  }
+
+  $('add').onclick = function () {
+    var bad = [], out = [];
+    $('lista').value.split(/\n+/).forEach(function (l) {
+      if (!l.trim()) return;
+      var m = l.match(/(\+?\d[\d\s().-]{7,}\d)/);
+      var tel = m ? normTel(m[1]) : null;
+      if (!tel) { bad.push(l.trim()); return; }
+      var nome = l.replace(m[1], ' ').replace(/[()\[\];,\t|:–-]+/g, ' ').replace(/\s+/g, ' ').trim();
+      out.push({ nome: nome, tel: tel });
+    });
+    addPessoas(out);
+    $('lista').value = bad.join('\n');
+    if (bad.length) $('addInfo').textContent += ' · ' + bad.length + ' linha(s) sem telefone válido ficaram na caixa';
+  };
+
+  $('crm').onclick = function () {
+    fetch('/admin/api/leads', { credentials: 'same-origin' }).then(function (r) {
+      if (r.status === 401 || r.status === 403) throw new Error('login');
+      return r.json();
+    }).then(function (d) {
+      var s = $('st').value, L = (d.leads || d || []).filter(function (l) { return !s || l.status === s; });
+      addPessoas(L.map(function (l) { return { nome: l.nome || '', tel: normTel(l.telefone) }; }));
+    }).catch(function (e) {
+      var i = $('addInfo'); i.hidden = false;
+      i.textContent = e.message === 'login' ? 'Entre primeiro no CRM (/admin) neste navegador e tente de novo.' : 'Não consegui ler o CRM.';
+    });
+  };
+
+  $('msg').value = st.msg;
+  $('msg').oninput = function () { st.msg = this.value; save(); prev(); };
+  $('reset').onclick = function () { st.msg = NATAL; $('msg').value = NATAL; save(); prev(); };
+  function prev() {
+    var p = st.fila.filter(function (x) { return !x.ok; })[0] || st.fila[0] || { nome: 'Maria Souza' };
+    $('prev').textContent = texto(p);
+  }
+
+  var win = null;
+  function abrir(i) {
+    var p = st.fila[i];
+    var url = 'https://web.whatsapp.com/send?phone=' + p.tel + '&text=' + encodeURIComponent(texto(p));
+    win = window.open(url, 'fr-whatsapp');
+    p.ok = true; p.em = new Date().toISOString(); save(); render();
+  }
+  $('next').onclick = function () {
+    var i = st.fila.findIndex(function (p) { return !p.ok; });
+    if (i < 0) { alert('Todos da fila já foram enviados. 🎉'); return; }
+    abrir(i);
+  };
+  $('unsent').onclick = function () { st.fila.forEach(function (p) { p.ok = false; }); save(); render(); };
+  $('clear').onclick = function () { if (confirm('Apagar toda a fila?')) { st.fila = []; save(); render(); } };
+
+  function render() {
+    var tb = $('tb'); tb.textContent = '';
+    var feitos = 0, prox = st.fila.findIndex(function (p) { return !p.ok; });
+    st.fila.forEach(function (p, i) {
+      if (p.ok) feitos++;
+      var tr = document.createElement('tr'); tr.className = p.ok ? 'sent' : (i === prox ? 'next' : '');
+      function td(t, c) { var e = document.createElement('td'); if (c) e.className = c; e.textContent = t; tr.appendChild(e); return e; }
+      td(String(i + 1)); td(p.nome || '(sem nome)'); td(fmtTel(p.tel)); td(p.ok ? '✓ enviado' : (i === prox ? '➜ próximo' : 'na fila'), 'st');
+      var a = td('', 'act');
+      var b = document.createElement('button'); b.className = 'btn btn--ghost'; b.textContent = p.ok ? 'Abrir de novo' : 'Abrir';
+      b.onclick = function () { abrir(i); }; a.appendChild(b);
+      var m = document.createElement('button'); m.className = 'x'; m.title = p.ok ? 'Desmarcar' : 'Marcar como enviado'; m.textContent = p.ok ? '↺' : '✓';
+      m.onclick = function () { p.ok = !p.ok; save(); render(); }; a.appendChild(m);
+      var x = document.createElement('button'); x.className = 'x'; x.title = 'Tirar da fila'; x.textContent = '✕';
+      x.onclick = function () { st.fila.splice(i, 1); save(); render(); }; a.appendChild(x);
+      tb.appendChild(tr);
+    });
+    var n = st.fila.length;
+    $('count').textContent = feitos + ' de ' + n + ' enviados';
+    $('bar').style.width = n ? (100 * feitos / n) + '%' : '0';
+    $('next').textContent = prox < 0 ? (n ? 'Tudo enviado 🎉' : 'Enviar próximo ▶') : 'Enviar próximo ▶ ' + (st.fila[prox].nome ? primeiro(st.fila[prox].nome) : fmtTel(st.fila[prox].tel));
+    prev();
+  }
+  render();
+})();
+</script>
+</body>
+</html>
