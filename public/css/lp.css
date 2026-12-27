@@ -68,3 +68,38 @@
 .hero__foto img[src*="executiva"] { object-position: center 12%; }
 .hero__foto img[src*="casal-idosos"] { object-position: center 15%; }
 .foto img[src*="homem-pensativo"] { object-position: center 5%; } .foto img[src*="casal-60"] { object-position: 35% 20%; }
+
+/* Página de preços (/precos-60-mais/) */
+.hero--precos { text-align: center; }
+.hero--precos .lead { margin-left: auto; margin-right: auto; }
+.hero--precos .hero__cta, .hero--precos .confianca { justify-content: center; }
+.precos, .rede { padding: 56px 0; }
+.rede { background: var(--bg-soft); }
+.precos__grid, .rede__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+.preco { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 30px 20px 22px; box-shadow: var(--shadow); }
+.preco--destaque { border: 2px solid var(--accent); }
+.preco img { height: 46px; width: auto; max-width: 160px; object-fit: contain; margin-bottom: 14px; }
+.preco h3 { font-size: 1.2rem; color: var(--brand); margin: 0; }
+.preco p { margin: 0; }
+.preco__tag { position: absolute; top: -13px; background: var(--accent-ink); color: #fff; font-weight: 700; font-size: .8rem; padding: 4px 14px; border-radius: 999px; white-space: nowrap; }
+.preco__quarto, .preco__idade { color: var(--muted); font-size: .95rem; }
+.preco .preco__valor { font-size: 1.9rem; font-weight: 800; color: var(--brand-900); line-height: 1.2; margin-top: 12px; }
+.preco__valor small { font-size: .95rem; font-weight: 500; color: var(--muted); }
+.preco .btn { margin-top: 18px; width: 100%; }
+.precos__sub { text-align: center; color: var(--brand); font-size: 1.3rem; margin: 48px 0 16px; }
+.precos__nota { color: var(--muted); font-size: .9rem; max-width: 820px; margin: 22px auto 0; text-align: center; }
+.tabela { max-width: 820px; margin: 0 auto; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+.tabela table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.tabela th, .tabela td { padding: 12px 14px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+.tabela th:first-child { text-align: left; white-space: normal; }
+.tabela thead th { background: var(--brand); color: #fff; font-size: .92rem; }
+.tabela tbody tr:last-child > * { border-bottom: 0; }
+.tabela th small { display: block; font-weight: 500; color: var(--muted); }
+.lp .rede__grid .card p { flex: none; }
+.lp .rede__grid .card .btn { margin-top: auto; }
+@media (max-width: 900px) { .precos__grid, .rede__grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 600px) {
+  .precos__grid, .rede__grid { grid-template-columns: 1fr; }
+  .tabela th, .tabela td { padding: 10px 6px; font-size: .78rem; }
+  .tabela thead th { font-size: .74rem; }
+}
