@@ -42,11 +42,12 @@
   /* ===== Popup ===== */
   var modal = document.getElementById('lead-modal');
   var modalForm = modal && modal.querySelector('form');
+  var planoPadrao = modalForm ? modalForm.elements.tipoPlano.value : ''; // ex.: 60+ na LP de 60 mais
 
   function openModal(origem, plano) {
     if (!modal) return;
     modalForm.dataset.origem = origem || 'popup-whatsapp';
-    modalForm.elements.tipoPlano.value = plano || '';
+    modalForm.elements.tipoPlano.value = plano || planoPadrao;
     if (typeof modal.showModal === 'function') modal.showModal();
     else modal.setAttribute('open', '');
     setTimeout(function () { modalForm.elements.nome.focus(); }, 50);
@@ -65,16 +66,13 @@
   });
 
   /* ===== Envio do lead ===== */
-  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-
   function validate(form) {
     var f = form.elements;
     var errs = [];
-    [f.nome, f.telefone, f.email].forEach(function (el) { el.classList.remove('invalid'); });
+    [f.nome, f.telefone].forEach(function (el) { el.classList.remove('invalid'); });
     if (f.nome.value.trim().length < 2) { errs.push('Informe seu nome.'); f.nome.classList.add('invalid'); }
     var digits = f.telefone.value.replace(/\D/g, '');
     if (digits.length < 10) { errs.push('Informe seu WhatsApp com DDD.'); f.telefone.classList.add('invalid'); }
-    if (!EMAIL_RE.test(f.email.value.trim())) { errs.push('Informe um e-mail válido.'); f.email.classList.add('invalid'); }
     [f.tipoPlano, f.vidas].forEach(function (el) { if (el && el.tagName === 'SELECT') el.classList.remove('invalid'); });
     if (f.tipoPlano && f.tipoPlano.tagName === 'SELECT' && !f.tipoPlano.value) { errs.push('Diga para quem é o plano.'); f.tipoPlano.classList.add('invalid'); }
     if (f.vidas && f.vidas.tagName === 'SELECT' && f.vidas.required && !f.vidas.value) { errs.push('Informe quantas pessoas.'); f.vidas.classList.add('invalid'); }
@@ -128,7 +126,7 @@
       var payload = {
         nome: nome,
         telefone: f.telefone.value.trim(),
-        email: f.email.value.trim(),
+        email: f.email ? f.email.value.trim() : '',
         tipoPlano: plano,
         vidas: f.vidas ? f.vidas.value : '',
         consentimento: f.consentimento.checked,
