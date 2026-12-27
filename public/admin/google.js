@@ -29,6 +29,7 @@
     h += '<div class="ghint">Campanha: <b>' + esc(s.campanha_nome || s.campanha_id) + '</b> · sugerida em ' + dt(s.created_at) + (s.aplicada_em && !pend ? ' · ' + (s.status === 'recusada' ? 'recusada' : 'aplicada') + ' em ' + dt(s.aplicada_em) : '') + '</div>';
     if (s.motivo) h += '<div class="motivo">' + esc(s.motivo) + '</div>';
     if (pend && s.resultado && s.resultado.teste_falhou) h += '<div class="res no">Último teste (' + dt(s.resultado.em) + '): ' + s.resultado.teste_falhou.map(function (f) { return esc(f.descricao) + ' — ' + esc(f.erro); }).join('<br>') + '</div>';
+    if (pend && s.testada_em && !s.resultado) h += '<div class="res ok">Testada em ' + dt(s.testada_em) + ': o Google aceitou tudo. Nada foi alterado ainda.</div>';
     if (pend) {
       h += (s.itens || []).map(function (it, i) { return '<label><input type="checkbox" checked data-i="' + i + '"><span>' + esc(it.descricao) + '</span></label>' + (it.detalhes ? '<details><summary>Ver tudo o que será criado</summary><pre>' + esc(it.detalhes) + '</pre></details>' : ''); }).join('');
       h += '<div class="acoes"><span class="msg" data-msg></span><button type="button" class="btn btn--ghost" data-recusar>Recusar</button><button type="button" class="btn btn--ghost" data-testar title="Confere tudo no Google sem alterar nada">Testar no Google</button><button type="button" class="btn btn--accent" data-aplicar>' + (s.campanha_id === 'nova' ? 'Criar campanha (pausada)' : 'Aplicar selecionados') + '</button></div>';
@@ -43,7 +44,7 @@
     box.innerHTML = '<p class="ghint">Carregando…</p>';
     api('/google/sugestoes').then(function (d) {
       var L = d.sugestoes || []; badge(L);
-      box.innerHTML = L.length ? L.map(sugHtml).join('') : '<p class="ghint">Nenhuma sugestão ainda. Peça ao Claude para montar as campanhas: elas aparecem aqui para você conferir e criar com um clique.</p>';
+      box.innerHTML = (d.aviso ? '<p class="gerr">' + esc(d.aviso) + '</p>' : '') + (L.length ? L.map(sugHtml).join('') : '<p class="ghint">Nenhuma sugestão ainda. Peça ao Claude para montar as campanhas: elas aparecem aqui para você conferir e criar com um clique.</p>');
     }).catch(function (e) { box.innerHTML = '<p class="gerr">' + esc(e.message) + '</p><p class="ghint">Veja a aba <b>Conexão</b>.</p>'; });
   }
   $('g-sug').addEventListener('click', function (e) {
