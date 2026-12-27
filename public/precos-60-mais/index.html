@@ -48,12 +48,13 @@
   <meta property="og:description" content="Tabela de preços MedSênior e Prevent Senior no Rio de Janeiro, por idade. A partir de R$ 1.416,08 por mês para 59 anos ou mais. Cotação grátis com corretora.">
   <meta property="og:url" content="https://planosdesaude.futurariocorretora.com.br/precos-60-mais/">
   <meta property="og:image" content="https://planosdesaude.futurariocorretora.com.br/img/og-futura-rio.jpg">
+  <link rel="preload" as="image" href="/img/lp/casal-idosos.webp" type="image/webp">
   <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/style.css?v=2026-11-27">
-  <link rel="stylesheet" href="/css/lp.css?v=2026-12-27">
+  <link rel="stylesheet" href="/css/lp.css?v=2026-12-27b">
   <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Service","name":"Cotação MedSênior e Prevent Senior no Rio de Janeiro","serviceType":"Corretagem de planos de saúde para idosos (60+)","areaServed":{"@type":"City","name":"Rio de Janeiro"},"provider":{"@id":"https://planosdesaude.futurariocorretora.com.br/#corretora"},"url":"https://planosdesaude.futurariocorretora.com.br/precos-60-mais/"},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"O preço muda para quem tem 70 ou 80 anos?","acceptedAnswer":{"@type":"Answer","text":"Não por causa da idade. A última faixa é a de 59 anos ou mais, então o preço de tabela é o mesmo aos 60, 70 ou 80 anos. Depois da contratação, existe o reajuste anual, limitado ao percentual autorizado pela ANS nos planos individuais."}},{"@type":"Question","name":"Qual é mais barato: MedSênior ou Prevent Senior?","acceptedAnswer":{"@type":"Answer","text":"Nesta tabela, para 59 anos ou mais, o menor preço em enfermaria e em apartamento é da MedSênior (RJ1 e RJ2). Mas a rede de hospitais é diferente. Eu comparo com você pelo bairro e pelos hospitais que você usa."}},{"@type":"Question","name":"Qual a diferença entre enfermaria e apartamento?","acceptedAnswer":{"@type":"Answer","text":"É o quarto em caso de internação. Enfermaria é quarto dividido com outros pacientes. Apartamento é quarto individual, com banheiro e lugar para acompanhante."}},{"@type":"Question","name":"Já tenho plano. Posso trocar?","acceptedAnswer":{"@type":"Answer","text":"Pode. As duas operadoras analisam a redução de carência para quem vem de outro plano, conforme as regras de cada uma. Eu verifico o seu caso antes de você cancelar qualquer coisa."}},{"@type":"Question","name":"Este é o site da MedSênior ou da Prevent Senior?","acceptedAnswer":{"@type":"Answer","text":"Não. A Futura Rio é uma corretora independente e vende os planos das duas. Se você já é cliente e precisa de boleto, consulta ou autorização, fale direto com a sua operadora."}}]}]}</script>
 </head>
 <body class="lp lp--precos">
@@ -68,18 +69,16 @@
 </header>
 
 <main id="conteudo">
-<section class="hero hero--simples hero--precos">
-  <div class="wrap wrap--narrow">
-    <h1>Preços <span class="hl">MedSênior</span> e <span class="hl">Prevent Senior</span> no Rio</h1>
-    <p class="lead">Para 59 anos ou mais, <strong>a partir de R$&nbsp;1.416,08 por mês</strong>. Veja os preços e receba a comparação no WhatsApp.</p>
-    <div class="hero__cta">
-      <button class="btn btn--wa btn--lg js-open-lead" data-origem="precos-60-mais-hero" data-plano="60+"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><use href="#i-wa"/></svg> Comparar para mim</button>
+<section class="abre">
+  <figure class="abre__foto"><img src="/img/lp/casal-idosos.webp" alt="Casal de idosos sorrindo ao ar livre" width="704" height="790" fetchpriority="high"></figure>
+  <div class="wrap abre__wrap">
+    <div class="abre__texto">
+      <h1>Quanto custa MedSênior e Prevent Senior no Rio</h1>
+      <p class="abre__preco"><span>A partir de</span> <strong>R$&nbsp;1.416,08</strong> <span>por mês</span></p>
+      <p class="abre__quem">1 pessoa com 59 anos ou mais, no MedSênior RJ1, em enfermaria.</p>
+      <button class="btn btn--wa js-open-lead" data-origem="precos-60-mais-hero" data-plano="60+"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24"><use href="#i-wa"/></svg> Receber minha comparação</button>
+      <p class="abre__apoio"><a href="#t-precos">Ver todos os preços</a><span><b aria-hidden="true">★★★★★</b> 5 estrelas no Google</span></p>
     </div>
-    <ul class="confianca">
-      <li><span class="stars5">★★★★★</span> 5 estrelas no Google</li>
-      <li>Corretora independente</li>
-      <li>Sem custo pela consultoria</li>
-    </ul>
   </div>
 </section>
 
@@ -341,6 +340,13 @@
 </svg>
 
 
+<script>
+  (function () {
+    var topo = document.querySelector('.abre'), b = document.querySelector('.wa-float');
+    if (!topo || !b || !window.IntersectionObserver) return;
+    new IntersectionObserver(function (e) { b.hidden = e[0].isIntersecting; }, { rootMargin: '-90px 0px 0px 0px' }).observe(topo);
+  })();
+</script>
 <script src="/js/main.js?v=2026-12-27" defer></script>
 </body>
 </html>
