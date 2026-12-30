@@ -234,3 +234,4 @@ td textarea { width: 220px; min-height: 54px; resize: vertical; font-size: .85re
 #r-body .gtab th:nth-child(-n+3), #r-body .gtab td:nth-child(-n+3) { text-align: left; white-space: normal; }
 .rcards { grid-template-columns: repeat(4, 1fr); }
 @media (max-width: 600px) { .rcards { grid-template-columns: repeat(2, 1fr); } }
+.ptype--parc { background: #EDE7FB; color: #5B3BB5; margin-right: 4px; }

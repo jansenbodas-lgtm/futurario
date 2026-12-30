@@ -102,6 +102,8 @@
     api('/leads').then(function (r) {
       if (r._status === 401) { showLogin(); return; }
       state.leads = (r.leads || []).map(function (l) { l.status = norm(l.status); return l; });
+      state.parceiros = r.parceiros || [];
+      fillCorr();
       showApp();
       fillStatusFilter();
       render();
@@ -115,6 +117,25 @@
     STAGES.forEach(function (s) { sel.appendChild(el('option', { value: s.id, text: s.label })); });
   }
 
+  /* ---------- corretores parceiros ---------- */
+  function corrNames() {
+    var n = (state.parceiros || []).slice();
+    state.leads.forEach(function (l) { if (l.corretor && n.indexOf(l.corretor) === -1) n.push(l.corretor); });
+    return n;
+  }
+  function fillCorr() {
+    var nomes = corrNames(), f = $('f-corr'), cur = f.value;
+    while (f.options.length > 2) f.remove(2);
+    nomes.forEach(function (n) { f.appendChild(el('option', { value: n, text: '🤝 ' + n })); });
+    f.value = cur;
+    document.querySelectorAll('.js-corr').forEach(function (s) {
+      var v = s.value; s.textContent = '';
+      s.appendChild(el('option', { value: '', text: 'Meu (sem parceiro)' }));
+      nomes.forEach(function (n) { s.appendChild(el('option', { value: n, text: n })); });
+      s.value = v;
+    });
+  }
+
   function filtered(ignoreStatus) {
     var q = $('q').value.trim().toLowerCase();
     var qd = q.replace(/\D/g, '');
@@ -126,6 +147,9 @@
     return state.leads.filter(function (l) {
       if (st && l.status !== st) return false;
       if (tipo && tipoOf(l) !== tipo) return false;
+      var fc = $('f-corr').value;
+      if (fc === '_eu' && l.corretor) return false;
+      if (fc && fc !== '_eu' && l.corretor !== fc) return false;
       if (since && new Date(l.criadoEm).getTime() < since) return false;
       if (q) {
         var hay = [l.nome, (l.beneficiarios || []).map(function (b) { return b.nome; }).join(' '), l.telefone, l.email, l.utm_source, l.utm_campaign, l.tipoPlano, l.origem, l.notas, l.interesse, l.negociacao, l.operadora, l.produto].join(' ').toLowerCase();
@@ -223,6 +247,7 @@
         var x = up[0], who = x.pessoa.titular ? '' : ' de ' + String(x.pessoa.nome || '').split(' ')[0];
         return el('div', { class: 'card__bday', text: '🎂 Aniversário' + who + ' ' + bdayWhen(x.b) + (up.length > 1 ? ' (+' + (up.length - 1) + ')' : '') });
       })(),
+      l.corretor ? el('div', { class: 'card__line' }, [el('span', { class: 'ptype ptype--parc', title: 'Venda do parceiro ' + l.corretor, text: '🤝 Parceiro: ' + l.corretor })]) : null,
       el('div', { class: 'card__line' }, [el('a', { href: waLink(l.telefone, l.nome), target: '_blank', rel: 'noopener', text: '📱 ' + l.telefone })]),
       l.tipoPlano ? el('div', { class: 'card__line', text: '🩺 ' + l.tipoPlano + (l.vidas ? ' · ' + l.vidas + ' vida(s)' : '') }) : null,
       el('div', null, originTags(l)),
@@ -286,7 +311,7 @@
       nm.addEventListener('click', function () { openSheet(l); });
       rows.appendChild(el('tr', null, [
         el('td', { text: fmtDate(l.criadoEm) }),
-        el('td', null, [nm]),
+        el('td', null, [nm, l.corretor ? el('small', { text: '🤝 ' + l.corretor }) : null]),
         el('td', null, [
           el('a', { class: 'wa-link', href: waLink(l.telefone, l.nome), target: '_blank', rel: 'noopener', text: '📱 ' + l.telefone }),
           el('small', null, [el('a', { class: 'mail', href: 'mailto:' + l.email, text: l.email })])
@@ -401,6 +426,9 @@
     state.benefEd = window.FRBenef.editor($('d-benef'), l.beneficiarios || []);
     updateAnivHint();
     $('d-tipo').value = tipoOf(l);
+    var dc = $('d-corr');
+    if (l.corretor && !Array.prototype.some.call(dc.options, function (o) { return o.value === l.corretor; })) dc.appendChild(el('option', { value: l.corretor, text: l.corretor }));
+    dc.value = l.corretor || '';
     $('d-interesse').value = l.interesse || '';
     $('d-negociacao').value = l.negociacao || '';
     $('d-notas').value = l.notas || '';
@@ -419,7 +447,7 @@
   function closeSheet() { if (typeof dlg.close === 'function') dlg.close(); else dlg.removeAttribute('open'); }
 
   function collectPatch(l) {
-    var map = { telefone: 'd-tel', email: 'd-email', aniversario: 'd-aniv', tipoPessoa: 'd-tipo', status: 'd-status', interesse: 'd-interesse', negociacao: 'd-negociacao', notas: 'd-notas',
+    var map = { telefone: 'd-tel', email: 'd-email', aniversario: 'd-aniv', tipoPessoa: 'd-tipo', status: 'd-status', corretor: 'd-corr', interesse: 'd-interesse', negociacao: 'd-negociacao', notas: 'd-notas',
       operadora: 'd-operadora', produto: 'd-produto', valorMensal: 'd-valor', vigencia: 'd-vigencia' };
     var patch = {};
     Object.keys(map).forEach(function (k) { var v = $(map[k]).value; var cur = k === 'tipoPessoa' ? (l.tipoPessoa || '') : (l[k] || ''); if (v !== cur) patch[k] = v; });
@@ -484,7 +512,7 @@
     var f = nform.elements;
     var payload = {
       nome: f.nome.value.trim(), telefone: f.telefone.value.trim(), email: f.email.value.trim(),
-      fonte: f.fonte.value, status: f.status.value, tipoPessoa: f.tipoPessoa.value, tipoPlano: f.tipoPlano.value, vidas: f.vidas.value, notas: f.notas.value
+      fonte: f.fonte.value, status: f.status.value, tipoPessoa: f.tipoPessoa.value, tipoPlano: f.tipoPlano.value, vidas: f.vidas.value, notas: f.notas.value, corretor: f.corretor.value
     };
     if (payload.nome.length < 2) { $('n-err').textContent = 'Informe o nome.'; return; }
     if (payload.telefone.replace(/\D/g, '').length < 10) { $('n-err').textContent = 'Informe o telefone com DDD.'; return; }
@@ -510,7 +538,7 @@
       render();
     });
   });
-  ['q', 'f-status', 'f-periodo', 'f-tipo'].forEach(function (id) { $(id).addEventListener('input', render); });
+  ['q', 'f-status', 'f-periodo', 'f-tipo', 'f-corr'].forEach(function (id) { $(id).addEventListener('input', render); });
 
   // Atualiza sozinho a cada 60s (sem atrapalhar quem está editando)
   setInterval(function () {

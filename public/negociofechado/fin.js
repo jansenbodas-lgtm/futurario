@@ -135,6 +135,35 @@
     return null;
   }
 
+  /* ---------- corretores parceiros ---------- */
+  function parc() { var P = state.regras.PARC || {}; return { nomes: P.nomes || [], regras: P.regras || {} }; }
+  function parcRule(c) { return c.corretor ? (parc().regras[c.operadora] || null) : null; }
+  /** Repasse ao parceiro num mês: só nas parcelas, % do valor mensal, no mesmo mês em que a parcela é recebida */
+  function repasseAt(c, mi) {
+    if (!c.corretor || !c.valor) return null;
+    var a = grossAt(c, mi), r = parcRule(c);
+    if (!a || a.kind !== 'p' || !r || a.n > r.length || !r[a.n - 1]) return null;
+    var rp = c.repasses && c.repasses[ymOf(mi)];
+    return { v: r2(c.valor * r[a.n - 1] / 100), n: a.n, p: r[a.n - 1], pago: !!(rp && rp.pago) };
+  }
+  function corrOk(c) {
+    var f = $('f-corr') ? $('f-corr').value : '';
+    if (!f) return true;
+    if (f === '_eu') return !c.corretor;
+    return c.corretor === f;
+  }
+  function fillCorr() {
+    var nomes = parc().nomes.slice();
+    state.contratos.forEach(function (c) { if (c.corretor && nomes.indexOf(c.corretor) === -1) nomes.push(c.corretor); });
+    var sel = $('f-corr'), cur = sel.value;
+    while (sel.options.length > 2) sel.remove(2);
+    nomes.forEach(function (n) { sel.appendChild(el('option', { value: n, text: '🤝 ' + n })); });
+    sel.value = cur;
+    var cs = $('c-corr'); cs.textContent = '';
+    cs.appendChild(el('option', { value: '', text: 'Venda minha (sem parceiro)' }));
+    nomes.forEach(function (n) { cs.appendChild(el('option', { value: n, text: n })); });
+  }
+
   /* ---------- login ---------- */
   function showLogin() { $('app').hidden = true; $('login').hidden = false; }
   function showApp() { $('login').hidden = true; $('app').hidden = false; }
@@ -153,7 +182,7 @@
       state.contratos = r.contratos || [];
       state.regras = r.regras || { PJ: {}, PF: {} };
       state.operadoras = r.operadoras || [];
-      showApp(); fillOps(); render();
+      showApp(); fillOps(); fillCorr(); render();
     });
   }
   function fillOps() {
@@ -174,6 +203,7 @@
     return state.contratos.filter(function (c) {
       if (tipo && c.tipoPessoa !== tipo) return false;
       if (op && c.operadora !== op) return false;
+      if (!corrOk(c)) return false;
       if (st && !q && c.status !== st) return false;
       if (q && !matches(c, q)) return false;
       return true;
@@ -262,11 +292,10 @@
 
   /* ---------- abas: Previsão | Recebido no ano ---------- */
   state.view = 'prev';
-  try { if (localStorage.getItem('fr_fin_view') === 'rec') state.view = 'rec'; } catch (e) { /* ok */ }
+  try { var sv = localStorage.getItem('fr_fin_view'); if (sv === 'rec' || sv === 'parc') state.view = sv; } catch (e) { /* ok */ }
   function applyView() {
     document.querySelectorAll('.vtabs__btn').forEach(function (b) { b.classList.toggle('is-on', b.dataset.v === state.view); b.setAttribute('aria-selected', b.dataset.v === state.view ? 'true' : 'false'); });
-    document.querySelectorAll('.only-prev').forEach(function (e) { e.hidden = state.view !== 'prev'; });
-    document.querySelectorAll('.only-rec').forEach(function (e) { e.hidden = state.view !== 'rec'; });
+    document.querySelectorAll('.only-prev, .only-rec, .only-parc').forEach(function (e) { e.hidden = !e.classList.contains('only-' + state.view); });
     if (state.view !== 'prev' && $('falta')) $('falta').hidden = true;
     if (state.view === 'prev') $('warn').hidden = true;
   }
@@ -293,7 +322,7 @@
     }
     sel.value = String(ys.indexOf(cur) !== -1 ? cur : ys[0]); var Y = Number(sel.value);
     var q = $('q').value.trim(), tipo = $('f-tipo').value, op = $('f-op').value;
-    var list = state.contratos.filter(function (c) { return (!tipo || c.tipoPessoa === tipo) && (!op || c.operadora === op) && (!q || matches(c, q)); });
+    var list = state.contratos.filter(function (c) { return (!tipo || c.tipoPessoa === tipo) && (!op || c.operadora === op) && corrOk(c) && (!q || matches(c, q)); });
     var ms = []; for (var m = 0; m < 12; m++) ms.push(Y * 12 + m);
     var byOp = {}, rows = [];
     var totals = ms.map(function (mi) { return { mi: mi, cp: 0, cv: 0, ct: 0, rec: 0, t: 0, p: 0, v: 0, past: true }; });
@@ -372,6 +401,7 @@
     applyView();
     renderOpChips();
     if (state.view === 'rec') { renderBdays(); renderRec(); return; }
+    if (state.view === 'parc') { renderBdays(); renderParc(); return; }
     var opSel = $('f-op').value;
     $('chart-title').textContent = 'Previsão de comissões por mês' + (opSel ? ' · ' + opSel : '');
     var list = filtered(), ms = months();
@@ -434,10 +464,11 @@
       [money(sumMonths(list, n0 + 1, 3)), 'Próximos 3 meses'],
       [money(sumMonths(list, n0, 12)), 'Próximos 12 meses'],
       [money(vitRec), 'Vitalício recorrente / mês'],
+      (function () { var t = 0; list.forEach(function (c) { var x = repasseAt(c, n0); if (x) t += x.v; }); return t ? [money(t), 'Repasse a parceiros em ' + labelOf(n0)] : null; })(),
       [String(list.filter(function (c) { return c.status === 'ativo'; }).length), 'Contratos ativos']
     ];
     var ul = $('kpis'); ul.textContent = '';
-    items.forEach(function (it) {
+    items.filter(Boolean).forEach(function (it) {
       var li = el('li', it[2] ? { class: 'kpi-' + it[2] } : null, [el('strong', { text: it[0] }), el('span', { text: it[1] })]);
       if (it[2] === 'falta' && falta.length) {
         li.tabIndex = 0; li.setAttribute('role', 'button'); li.title = 'Ver quem falta pagar';
@@ -594,7 +625,9 @@
       var first = el('td', { class: 'c-name' }, [
         el('span', { class: 'badge badge--' + c.tipoPessoa, text: c.tipoPessoa }),
         c.status === 'cancelado' ? el('span', { class: 'badge badge--x', text: 'cancelado' }) : null,
+        c.corretor ? el('span', { class: 'badge badge--parc', text: '🤝 ' + c.corretor }) : null,
         nm, el('span', { class: 'cmeta', text: meta }),
+        c.corretor ? el('span', { class: 'cmeta', text: parcRule(c) ? 'Repasse ' + c.corretor + ': ' + parcRule(c).map(pct).join('/') + '% do mensal' : '⚠ sem regra de repasse para ' + (c.operadora || 'a operadora') }) : null,
         prob ? el('span', { class: 'cmeta', text: '⚠ ' + prob }) : (r ? el('span', { class: 'cmeta', text: 'Regra: ' + ruleText(r) }) : null)
       ]);
       var tr = el('tr', { class: c.status === 'cancelado' ? 'row-cancel' : '', 'data-id': c.id }, [first]);
@@ -616,6 +649,8 @@
           wrap.appendChild(chk);
         }
         td.appendChild(wrap);
+        var rpx = repasseAt(c, mi);
+        if (rpx) td.appendChild(el('span', { class: 'rep' + (rpx.pago ? ' is-pago' : ''), title: 'Repasse ao parceiro (' + pct(rpx.p) + '% do mensal)' + (rpx.pago ? ' · pago' : ''), text: '→ ' + c.corretor + ' ' + money(rpx.v) + (rpx.pago ? ' ✓' : '') }));
         tr.appendChild(td);
       });
       tb.appendChild(tr);
@@ -624,7 +659,113 @@
     var f1 = el('tr', null, [el('td', { class: 'c-name', text: 'Total previsto' })]);
     var f2 = el('tr', null, [el('td', { class: 'c-name', text: 'Total recebido' })]);
     totals.forEach(function (x) { f1.appendChild(el('td', { text: money(x.t) })); f2.appendChild(el('td', { text: x.rec ? money(x.rec) : '—' })); });
-    t.appendChild(el('tfoot', null, [f1, f2]));
+    var foot = [f1, f2];
+    if (list.some(function (c) { return c.corretor; })) {
+      var f3 = el('tr', { class: 'f-rep' }, [el('td', { class: 'c-name', text: 'Repasse a parceiros' })]);
+      var f4 = el('tr', { class: 'f-fica' }, [el('td', { class: 'c-name', text: 'Fica para você (previsto − repasse)' })]);
+      ms.forEach(function (mi, i) {
+        var rp = 0; list.forEach(function (c) { var x = repasseAt(c, mi); if (x) rp += x.v; });
+        f3.appendChild(el('td', { text: rp ? money(rp) : '—' }));
+        f4.appendChild(el('td', { text: money(totals[i].t - rp) }));
+      });
+      foot.push(f3, f4);
+    }
+    t.appendChild(stickFoot(el('tfoot', null, foot)));
+  }
+
+  /** Rodapé fixo com várias linhas: cada linha fica empilhada acima da seguinte */
+  function stickFoot(tf) {
+    var rows = tf.children, n = rows.length;
+    for (var i = 0; i < n; i++) Array.prototype.forEach.call(rows[i].children, function (td) { td.style.bottom = ((n - 1 - i) * 33) + 'px'; });
+    return tf;
+  }
+
+  /* ---------- aba Parceiros ---------- */
+  function renderParc() {
+    var q = $('q').value.trim(), tipo = $('f-tipo').value, op = $('f-op').value, st = $('f-status').value;
+    var list = state.contratos.filter(function (c) {
+      return c.corretor && corrOk(c) && (!tipo || c.tipoPessoa === tipo) && (!op || c.operadora === op) && (!st || q || c.status === st) && (!q || matches(c, q));
+    });
+    var ms = months(), n0 = nowIdx(), box = $('parc-body'); box.textContent = '';
+    var mesRep = 0, mesPago = 0, prox12 = 0;
+    list.forEach(function (c) {
+      var x = repasseAt(c, n0); if (x) { mesRep += x.v; if (x.pago) mesPago += x.v; }
+      for (var i = 0; i < 12; i++) { var y = repasseAt(c, n0 + i); if (y && !y.pago) prox12 += y.v; }
+    });
+    var atras = [];
+    list.forEach(function (c) { for (var mi = n0 - 12; mi < n0; mi++) { var x = repasseAt(c, mi); if (x && !x.pago) atras.push(x.v); } });
+    var items = [
+      [money(mesRep), 'Repasse previsto em ' + labelOf(n0)],
+      [money(mesPago), 'Já repassado em ' + labelOf(n0)],
+      [money(mesRep - mesPago), 'Falta repassar em ' + labelOf(n0)],
+      [money(prox12), 'A repassar nos próximos 12 meses'],
+      [String(list.filter(function (c) { return c.status === 'ativo'; }).length), 'Contratos de parceiros ativos']
+    ];
+    if (atras.length) items.splice(3, 0, [money(atras.reduce(function (a, b) { return a + b; }, 0)), 'Repasses de meses anteriores sem ✓ (' + atras.length + ')']);
+    var ul = $('parc-kpis'); ul.textContent = '';
+    items.forEach(function (it) { ul.appendChild(el('li', null, [el('strong', { text: it[0] }), el('span', { text: it[1] })])); });
+
+    var nomes = [];
+    list.forEach(function (c) { if (nomes.indexOf(c.corretor) === -1) nomes.push(c.corretor); });
+    nomes.sort(function (a, b) { return a.localeCompare(b); });
+    if (!nomes.length) {
+      box.appendChild(el('p', { class: 'empty', text: 'Nenhum contrato de parceiro ainda. Abra um contrato e escolha o “Corretor parceiro” (ou marque no CRM, no lead, antes de fechar).' }));
+      return;
+    }
+    nomes.forEach(function (nome) {
+      var cs = list.filter(function (c) { return c.corretor === nome; });
+      var tot = ms.map(function () { return { voce: 0, rep: 0, pago: 0 }; });
+      var t = el('table', { class: 'fin parc' });
+      var head = el('tr', null, [el('th', { class: 'c-name', text: 'Contrato' })]);
+      ms.forEach(function (mi) { head.appendChild(el('th', { class: mi === n0 ? 'is-now' : '', text: labelOf(mi) })); });
+      t.appendChild(el('thead', null, [head]));
+      var tb = el('tbody');
+      cs.forEach(function (c) {
+        var nm = el('button', { type: 'button', class: 'cname', text: c.nome });
+        nm.addEventListener('click', function () { openContract(c); });
+        var pr = parcRule(c);
+        var tr = el('tr', { class: c.status === 'cancelado' ? 'row-cancel' : '' }, [el('td', { class: 'c-name' }, [
+          el('span', { class: 'badge badge--' + c.tipoPessoa, text: c.tipoPessoa }),
+          c.status === 'cancelado' ? el('span', { class: 'badge badge--x', text: 'cancelado' }) : null,
+          nm,
+          el('span', { class: 'cmeta', text: [c.operadora || 'Operadora?', c.valor ? money(c.valor) + '/mês' : 'valor?', 'vig. ' + (c.vigencia ? brDate(c.vigencia) : '?')].join(' · ') }),
+          el('span', { class: 'cmeta', text: pr ? 'Repasse: ' + pr.map(pct).join('/') + '%' : '⚠ sem regra de repasse para ' + (c.operadora || 'a operadora') })
+        ])]);
+        ms.forEach(function (mi, i) {
+          var a = amountAt(c, mi), pg = c.pagamentos && c.pagamentos[ymOf(mi)], x = repasseAt(c, mi);
+          var paid = !!(pg && pg.recebido), voce = paid ? pgVal(c, pg, a) : (a ? a.v : 0);
+          var td = el('td');
+          if (!voce && !x) { td.appendChild(el('span', { class: 'dash', text: '—' })); tr.appendChild(td); return; }
+          tot[i].voce += voce;
+          td.appendChild(el('span', { class: 'pv' + (paid ? ' is-paid' : ''), title: paid ? 'Você já recebeu' : 'Você recebe (previsto)', text: 'Você ' + money(voce) + (paid ? ' ✓' : '') }));
+          if (x) {
+            tot[i].rep += x.v; if (x.pago) tot[i].pago += x.v;
+            var b = el('button', { type: 'button', class: 'rep rep--btn' + (x.pago ? ' is-pago' : (mi < n0 ? ' is-late' : '')), title: x.pago ? 'Repasse pago · clique para desmarcar' : 'Marcar repasse como pago', text: (x.pago ? '✓ ' : '○ ') + nome + ' ' + money(x.v) + ' (P' + x.n + ')' });
+            (function (c, mi, pago) { b.addEventListener('click', function () {
+              patchContract(c, { repasse: { mes: ymOf(mi), pago: !pago } }, pago ? 'Repasse desmarcado' : 'Repasse marcado como pago');
+            }); })(c, mi, x.pago);
+            td.appendChild(b);
+          }
+          tr.appendChild(td);
+        });
+        tb.appendChild(tr);
+      });
+      t.appendChild(tb);
+      var f1 = el('tr', null, [el('td', { class: 'c-name', text: 'Você recebe' })]);
+      var f2 = el('tr', { class: 'f-rep' }, [el('td', { class: 'c-name', text: 'Repasse ao ' + nome })]);
+      var f3 = el('tr', { class: 'f-fica' }, [el('td', { class: 'c-name', text: 'Fica para você' })]);
+      tot.forEach(function (x) {
+        f1.appendChild(el('td', { text: x.voce ? money(x.voce) : '—' }));
+        f2.appendChild(el('td', { text: x.rep ? money(x.rep) + (x.pago && x.pago < x.rep ? ' (pago ' + money(x.pago) + ')' : (x.pago ? ' ✓' : '')) : '—' }));
+        f3.appendChild(el('td', { text: x.voce || x.rep ? money(x.voce - x.rep) : '—' }));
+      });
+      t.appendChild(stickFoot(el('tfoot', null, [f1, f2, f3])));
+      var repTot = tot.reduce(function (s0, x) { return s0 + x.rep; }, 0);
+      box.appendChild(el('section', { class: 'panel panel--flush' }, [
+        el('div', { class: 'panel__head panel__head--pad' }, [el('h2', { text: '🤝 ' + nome }), el('span', { class: 'muted', text: cs.length + ' contrato' + (cs.length === 1 ? '' : 's') + ' · repasse no período: ' + money(repTot) })]),
+        el('div', { class: 'table-wrap fin-wrap' }, [t])
+      ]));
+    });
   }
 
   /* ---------- edição na célula ---------- */
@@ -786,6 +927,8 @@
     var f = cform.elements;
     ['nome', 'telefone', 'email', 'aniversario', 'produto', 'vidas', 'vigencia', 'canceladoEm', 'notas'].forEach(function (k) { f[k].value = (c && c[k]) || ''; });
     f.tipoPessoa.value = (c && c.tipoPessoa) || 'PJ';
+    if (c && c.corretor && !Array.prototype.some.call(f.corretor.options, function (o) { return o.value === c.corretor; })) f.corretor.appendChild(el('option', { value: c.corretor, text: c.corretor }));
+    f.corretor.value = (c && c.corretor) || '';
     state.benefEd = window.FRBenef.editor($('c-benef'), (c && c.beneficiarios) || []);
     vitEditor((c && c.vitalicioAjustes) || []);
     $('c-vit-ate').value = (c && c.vitalicioAte) || '';
@@ -802,7 +945,7 @@
   }
   function formContract() {
     var f = cform.elements;
-    return { nome: f.nome.value.trim(), telefone: f.telefone.value.trim(), email: f.email.value.trim(), aniversario: f.aniversario.value, tipoPessoa: f.tipoPessoa.value, operadora: f.operadora.value,
+    return { nome: f.nome.value.trim(), telefone: f.telefone.value.trim(), email: f.email.value.trim(), aniversario: f.aniversario.value, tipoPessoa: f.tipoPessoa.value, operadora: f.operadora.value, corretor: f.corretor.value,
       produto: f.produto.value.trim(), vidas: f.vidas.value.trim(), valor: parseBRL(f.valor.value), vigencia: f.vigencia.value,
       beneficiarios: state.benefEd ? state.benefEd.get() : [],
       vitalicioAjustes: vitGet(),
@@ -811,6 +954,8 @@
   }
   function preview() {
     var d = formContract(), box = $('c-preview'); box.textContent = '';
+    var pr = d.corretor ? (parc().regras[d.operadora] || null) : null;
+    $('c-corr-rule').textContent = !d.corretor ? '' : (!d.operadora ? 'Escolha a operadora para ver o repasse.' : (pr ? 'Repasse ao ' + d.corretor + ': ' + pr.map(pct).join('/') + '% do valor mensal (' + pct(pr.reduce(function (a, b) { return a + b; }, 0)) + '% no total), no mesmo mês em que você recebe cada parcela.' : '⚠ Sem regra de repasse para ' + d.operadora + '. Cadastre em Regras de comissão › Parceiros.'));
     var r = (state.regras[d.tipoPessoa] || {})[d.operadora];
     if (!d.operadora) return;
     if (!r && !(d.vitalicioAjustes || []).length) { box.appendChild(el('span', { text: '⚠ Não há regra de comissão para ' + d.operadora + ' ' + d.tipoPessoa + '. Cadastre em “Regras de comissão” ou lance o vitalício abaixo.' })); return; }
@@ -821,7 +966,8 @@
     var s0 = Math.max(start, nowIdx() - 1);
     for (var k = 0; k < 8; k++) {
       var mi = s0 + k, i = mi - start, a = amountAt(tmp, mi);
-      ol.appendChild(el('li', { text: labelOf(mi) + ': ' + (a ? money(a.v) + (a.kind === 'p' ? (a.manual ? (a.extra ? ' (P' + a.n + ' extra)' : ' (parcela editada)') : ' (' + pct(r.parcelas[i]) + '%)') : (a.manual ? ' (vitalício editado)' : ' (vitalício ' + pct(r.vitalicio) + '%)')) : '—') }));
+      var rx = repasseAt(tmp, mi);
+      ol.appendChild(el('li', { text: labelOf(mi) + ': ' + (a ? money(a.v) + (a.kind === 'p' ? (a.manual ? (a.extra ? ' (P' + a.n + ' extra)' : ' (parcela editada)') : ' (' + pct(r.parcelas[i]) + '%)') : (a.manual ? ' (vitalício editado)' : ' (vitalício ' + pct(r.vitalicio) + '%)')) : '—') + (rx ? ' · repasse ' + d.corretor + ' ' + money(rx.v) : '') }));
     }
     box.appendChild(el('strong', { text: 'Previsão de recebimento' }));
     box.appendChild(ol);
@@ -887,6 +1033,28 @@
   function renderRules() {
     document.querySelectorAll('[data-rt]').forEach(function (b) { b.classList.toggle('is-active', b.dataset.rt === state.rulesTab); });
     var tb = $('r-body'); tb.textContent = '';
+    var isP = state.rulesTab === 'PARC', hd = $('r-head'); hd.textContent = '';
+    $('r-parc').hidden = !isP;
+    hd.appendChild(el('tr', null, (isP ? ['Operadora', 'Repasse ao parceiro por parcela (%)', 'Total'] : ['Operadora', 'Parcelas (%)', 'Vitalício (%)', 'Meses de vitalício', 'ISS retido (%)']).map(function (h) { return el('th', { text: h }); })));
+    if (isP) {
+      draft.PARC = draft.PARC || { nomes: [], regras: {} };
+      var ni = $('r-parc-nomes'); ni.value = draft.PARC.nomes.join(', ');
+      ni.onchange = function () { draft.PARC.nomes = ni.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean); };
+      var opsP = state.operadoras.slice();
+      Object.keys(draft.PARC.regras).forEach(function (o) { if (opsP.indexOf(o) === -1) opsP.push(o); });
+      opsP.forEach(function (op) {
+        var arr = draft.PARC.regras[op] || [];
+        var ip = el('input', { value: arr.map(pct).join('; '), placeholder: 'ex.: 100; 50; 30', 'aria-label': 'Repasse ' + op });
+        var tt = el('td', { text: arr.length ? pct(arr.reduce(function (a, b) { return a + b; }, 0)) + '%' : '—' });
+        ip.addEventListener('change', function () {
+          var parc2 = ip.value.split(ip.value.indexOf(';') !== -1 ? /\s*;\s*/ : /[,\s]+/).map(function (x) { return parseFloat(x.replace(',', '.')); }).filter(function (n) { return isFinite(n) && n >= 0; });
+          if (parc2.length) draft.PARC.regras[op] = parc2; else delete draft.PARC.regras[op];
+          tt.textContent = parc2.length ? pct(parc2.reduce(function (a, b) { return a + b; }, 0)) + '%' : '—';
+        });
+        tb.appendChild(el('tr', null, [el('td', { text: op }), el('td', null, [ip]), tt]));
+      });
+      return;
+    }
     var ops = state.operadoras.slice();
     Object.keys(draft[state.rulesTab]).concat(Object.keys(draft.ISS || {})).forEach(function (o) { if (ops.indexOf(o) === -1) ops.push(o); });
     ops.forEach(function (op) {
@@ -922,7 +1090,7 @@
       api('/regras', { method: 'PUT', body: JSON.stringify({ regras: draft }) }).then(function (r) {
         if (r._status === 401) { closeDlg(rdlg); showLogin(); return; }
         if (!r.ok) { $('r-err').textContent = r.error || 'Erro ao salvar'; return; }
-        state.regras = r.regras; closeDlg(rdlg); render(); toast('Regras salvas');
+        state.regras = r.regras; closeDlg(rdlg); fillCorr(); render(); toast('Regras salvas');
       });
     }, 0);
   });
@@ -944,7 +1112,7 @@
   /* ---------- eventos gerais ---------- */
   document.querySelectorAll('.js-close').forEach(function (b) { b.addEventListener('click', function () { closeDlg(b.closest('dialog')); }); });
   [cdlg, pdlg, rdlg].forEach(function (d) { d.addEventListener('click', function (e) { if (e.target === d) closeDlg(d); }); });
-  ['q', 'f-tipo', 'f-op', 'f-status', 'f-from', 'f-horizon'].forEach(function (id) { $(id).addEventListener('input', render); });
+  ['q', 'f-tipo', 'f-op', 'f-corr', 'f-status', 'f-from', 'f-horizon'].forEach(function (id) { $(id).addEventListener('input', render); });
   var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(render, 150); });
 
   load();

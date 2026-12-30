@@ -1,7 +1,7 @@
 // /admin/api/* — API do CRM (Cloudflare Pages Function)
 import {
   json, clean, readJSON, STATUSES, SESSION_TTL_S, safeEqual, createSession, isAuthed,
-  sessionCookie, listLeads, findLeadKey, toCSV, rateLimited, adminPassword, normalizeStatus, leadKey, applyLeadPatch, upsertContractFromLead, inferTipoPessoa,
+  sessionCookie, listLeads, findLeadKey, toCSV, rateLimited, adminPassword, normalizeStatus, leadKey, applyLeadPatch, upsertContractFromLead, inferTipoPessoa, getRules,
 } from '../../../lib/cf.js';
 import { gaql, nomesGoogle, conjuntoDoLead, origemGoogle, adsHeaders, erroGoogleAds, googleEnabled, buscarConversoes, relatorioGoogle, painelGoogle, analiseCampanha, enviarEtapaGoogle, customerId, setConfig } from '../../../lib/google.js';
 import { listarSugestoes, criarSugestao, aplicarSugestao, recusarSugestao } from '../../../lib/sugestoes.js';
@@ -200,6 +200,7 @@ export async function onRequest({ request, env, params }) {
       pagina: '', referrer: '', ip: '', cidade: '',
       status: STATUSES.includes(body.status) ? body.status : 'primeiro_contato',
       notas: clean(body.notas, 2000),
+      corretor: clean(body.corretor, 40),
       historico: [{ em: now, tipo: 'criado', texto: `Lead cadastrado manualmente (${clean(body.fonte, 60) || 'manual'})` }],
     };
     if (lead.status === 'fechado' && (await upsertContractFromLead(env, lead)) === 'criado') {
@@ -224,7 +225,9 @@ export async function onRequest({ request, env, params }) {
         });
       } catch (_) { /* sem Google agora: mostra só os UTMs */ }
     }
-    return json({ ok: true, leads, statuses: STATUSES });
+    let parceiros = [];
+    try { parceiros = ((await getRules(env)).PARC || {}).nomes || []; } catch (_) { /* ok */ }
+    return json({ ok: true, leads, statuses: STATUSES, parceiros });
   }
 
   const og = route.match(/^\/google\/origem\/([0-9a-f-]{36})$/);

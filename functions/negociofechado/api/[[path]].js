@@ -23,6 +23,13 @@ function applyContractPatch(c, body) {
     c.aniversario = v;
   }
   if (body.beneficiarios !== undefined) c.beneficiarios = sanitizeBenef(body.beneficiarios);
+  if (body.corretor !== undefined) c.corretor = clean(body.corretor, 40);
+  // Repasse ao corretor parceiro pago: { mes: 'YYYY-MM', pago: true|false }
+  if (body.repasse && MONTH_RE.test(body.repasse.mes || '')) {
+    if (!c.repasses || typeof c.repasses !== 'object') c.repasses = {};
+    if (body.repasse.pago) c.repasses[body.repasse.mes] = { pago: true, em: new Date().toISOString() };
+    else delete c.repasses[body.repasse.mes];
+  }
   // Posição manual de uma parcela (P2, P3, P4…): { n, mes: 'YYYY-MM' | null }. A P1 é a própria vigência.
   if (body.parcelaMes && Number.isInteger(body.parcelaMes.n) && body.parcelaMes.n >= 2 && body.parcelaMes.n <= 24) {
     if (!c.parcelasMeses || typeof c.parcelasMeses !== 'object') c.parcelasMeses = {};

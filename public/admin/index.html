@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex, nofollow">
   <title>CRM Futura Rio</title>
   <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/admin/admin.css?v=2026-12-15a">
+  <link rel="stylesheet" href="/admin/admin.css?v=2026-12-30a">
 </head>
 <body>
 
@@ -59,6 +59,7 @@
         <option value="30">Últimos 30 dias</option>
       </select>
       <select id="f-status" aria-label="Etapa" class="only-list"><option value="">Todas as etapas</option></select>
+      <select id="f-corr" aria-label="Corretor"><option value="">Todos os corretores</option><option value="_eu">Só meus leads</option></select>
     </div>
 
     <!-- PIPELINE -->
@@ -102,6 +103,7 @@
         <label>Etapa do pipeline<select id="d-status"></select></label>
         <label>Tipo de cliente<select id="d-tipo"><option value="PJ">PJ (empresa / MEI)</option><option value="PF">PF (pessoa física)</option></select></label>
       </div>
+      <label>Corretor parceiro (quem trouxe a venda)<select id="d-corr" class="js-corr"></select></label>
       <label>O que o cliente quer
         <textarea id="d-interesse" rows="3" placeholder="Ex.: plano familiar para 4 vidas, quer manter o Hospital Barra D'Or, orçamento até R$ 2.000"></textarea>
       </label>
@@ -245,7 +247,7 @@
     </div>
     <div class="row2">
       <label>Tipo de cliente<select name="tipoPessoa"><option value="PF">PF (pessoa física)</option><option value="PJ">PJ (empresa / MEI)</option></select></label>
-      <span></span>
+      <label>Corretor parceiro<select name="corretor" class="js-corr"></select></label>
     </div>
     <div class="row2">
       <label>Tipo de plano
@@ -278,7 +280,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="/admin/benef.js?v=2026-11-26f" defer></script>
-<script src="/admin/admin.js?v=2026-12-14b" defer></script>
+<script src="/admin/admin.js?v=2026-12-30a" defer></script>
 <script src="/admin/google.js?v=2026-12-15a" defer></script>
 <script src="/admin/relatorio-google.js?v=2026-12-15a" defer></script>
 </body>

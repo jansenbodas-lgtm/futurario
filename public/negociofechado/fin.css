@@ -173,3 +173,18 @@ table.fin.rec .rcell--empty { color: #C2CAD6; }
 .falta__nome { grid-area: nome; font-weight: 600; font-size: .86rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .falta__op { grid-area: op; color: #6b7785; font-size: .75rem; }
 .falta__list strong { grid-area: valor; font-size: .9rem; white-space: nowrap; }
+
+/* ---------- corretores parceiros ---------- */
+.badge--parc { background: #EDE7FB; color: #5B3BB5; }
+.rep { display: block; font-size: 11.5px; font-weight: 700; color: #5B3BB5; margin-top: 3px; white-space: nowrap; }
+.rep.is-pago { color: #1E7B45; }
+.rep--btn { border: 1px dashed #C9B8F2; background: #F7F4FE; border-radius: 8px; padding: 3px 7px; cursor: pointer; font: inherit; font-size: 11.5px; font-weight: 700; }
+.rep--btn:hover { border-style: solid; }
+.rep--btn.is-pago { background: #E6F5EC; border: 1px solid #9ED3B2; color: #1E7B45; }
+.rep--btn.is-late { background: #FFF4E0; border-color: #F5C26B; color: #8A5A00; }
+.fin.parc td { vertical-align: top; }
+.pv { display: block; font-size: 12.5px; white-space: nowrap; }
+.pv.is-paid { color: #1E7B45; font-weight: 700; }
+tfoot .f-rep td { color: #5B3BB5; }
+tfoot .f-fica td { font-weight: 800; }
+#parc-body .panel { margin-bottom: 16px; }

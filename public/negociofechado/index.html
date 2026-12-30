@@ -7,7 +7,7 @@
   <title>Negócio Fechado · Futura Rio</title>
   <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/admin/admin.css?v=2026-11-26f">
-  <link rel="stylesheet" href="/negociofechado/fin.css?v=2026-12-22a">
+  <link rel="stylesheet" href="/negociofechado/fin.css?v=2026-12-30a">
 </head>
 <body>
 
@@ -38,6 +38,7 @@
     <nav class="vtabs" role="tablist" aria-label="Visões">
       <button type="button" class="vtabs__btn is-on" data-v="prev" role="tab">📈 Previsão</button>
       <button type="button" class="vtabs__btn" data-v="rec" role="tab">💰 Recebido no ano</button>
+      <button type="button" class="vtabs__btn" data-v="parc" role="tab">🤝 Parceiros</button>
     </nav>
     <div class="search">
       <span class="search__ico" aria-hidden="true">🔎</span>
@@ -48,6 +49,7 @@
     <div class="bday" id="bday" hidden></div>
     <ul class="kpis only-prev" id="kpis"></ul>
     <ul class="kpis only-rec" id="rec-kpis" hidden></ul>
+    <ul class="kpis only-parc" id="parc-kpis" hidden></ul>
     <div class="falta" id="falta" hidden></div>
 
     <div class="filters">
@@ -57,18 +59,19 @@
         <option value="PF">Somente PF</option>
       </select>
       <select id="f-op" aria-label="Operadora"><option value="">Todas as operadoras</option></select>
+      <select id="f-corr" aria-label="Corretor"><option value="">Todos os corretores</option><option value="_eu">Só minhas vendas</option></select>
       <select id="rec-year" class="only-rec" aria-label="Ano" hidden></select>
-      <select id="f-status" class="only-prev" aria-label="Situação">
+      <select id="f-status" class="only-prev only-parc" aria-label="Situação">
         <option value="ativo">Contratos ativos</option>
         <option value="">Ativos e cancelados</option>
         <option value="cancelado">Somente cancelados</option>
       </select>
-      <select id="f-from" class="only-prev" aria-label="A partir de">
+      <select id="f-from" class="only-prev only-parc" aria-label="A partir de">
         <option value="0">A partir deste mês</option>
         <option value="-3">Incluir 3 meses anteriores</option>
         <option value="-6">Incluir 6 meses anteriores</option>
       </select>
-      <select id="f-horizon" class="only-prev" aria-label="Horizonte">
+      <select id="f-horizon" class="only-prev only-parc" aria-label="Horizonte">
         <option value="12">12 meses</option>
         <option value="6">6 meses</option>
         <option value="24">24 meses</option>
@@ -101,6 +104,17 @@
       </div>
       <p class="empty" id="empty" hidden>Nenhum contrato ainda. Quando um lead for para “Negócio fechado” no CRM, ele aparece aqui automaticamente, ou cadastre em “+ Contrato”.</p>
     </section>
+    <!-- PARCEIROS -->
+    <section class="panel only-parc" hidden>
+      <div class="panel__head">
+        <div>
+          <h2>Corretores parceiros</h2>
+          <p class="muted">Contratos que vieram de parceiros. Em cada mês: <strong>você recebe</strong> da operadora, <strong>repassa</strong> ao parceiro (regra em “Regras de comissão › Parceiros”) e o que <strong>fica para você</strong>. O repasse sai no mesmo mês em que você recebe a parcela. Clique no ○ para marcar o repasse como pago.</p>
+        </div>
+      </div>
+    </section>
+    <div class="only-parc" id="parc-body" hidden></div>
+
     <!-- RECEBIDO NO ANO -->
     <section class="panel only-rec" hidden>
       <div class="panel__head">
@@ -146,6 +160,10 @@
     <div class="row2">
       <label>Produto / plano<input name="produto" placeholder="Ex.: Amil S450 QC Nacional"></label>
       <label>Vidas<input name="vidas" placeholder="Ex.: 4"></label>
+    </div>
+    <div class="row2">
+      <label>Corretor parceiro<select name="corretor" id="c-corr"></select></label>
+      <p class="hint" id="c-corr-rule"></p>
     </div>
     <div class="row2">
       <label>E-mail<input name="email" type="email"></label>
@@ -201,8 +219,13 @@
     <div class="tabs" role="tablist">
       <button type="button" class="tabs__btn is-active" data-rt="PJ">Pessoa jurídica (PJ)</button>
       <button type="button" class="tabs__btn" data-rt="PF">Pessoa física (PF)</button>
+      <button type="button" class="tabs__btn" data-rt="PARC">🤝 Parceiros</button>
     </div>
-    <table class="rules"><thead><tr><th>Operadora</th><th>Parcelas (%)</th><th>Vitalício (%)</th><th>Meses de vitalício</th><th>ISS retido (%)</th></tr></thead><tbody id="r-body"></tbody></table>
+    <div id="r-parc" hidden>
+      <label>Corretores parceiros (separados por vírgula)<input id="r-parc-nomes" placeholder="Mário, Aldo"></label>
+      <p class="hint">Repasse: % do valor mensal do contrato que você paga ao parceiro em cada parcela, no mesmo mês em que recebe da operadora. Ex.: 180% = <code>100; 50; 30</code>. Vale para PF e PJ.</p>
+    </div>
+    <table class="rules"><thead id="r-head"><tr><th>Operadora</th><th>Parcelas (%)</th><th>Vitalício (%)</th><th>Meses de vitalício</th><th>ISS retido (%)</th></tr></thead><tbody id="r-body"></tbody></table>
     <p class="err" id="r-err" role="alert"></p>
     <div class="sheet__actions">
       <button type="button" class="btn btn--ghost js-close">Cancelar</button>
@@ -213,6 +236,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="/admin/benef.js?v=2026-11-26f" defer></script>
-<script src="/negociofechado/fin.js?v=2026-12-22a" defer></script>
+<script src="/negociofechado/fin.js?v=2026-12-30a" defer></script>
 </body>
 </html>
