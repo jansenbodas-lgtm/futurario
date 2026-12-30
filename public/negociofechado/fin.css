@@ -188,3 +188,14 @@ table.fin.rec .rcell--empty { color: #C2CAD6; }
 tfoot .f-rep td { color: #5B3BB5; }
 tfoot .f-fica td { font-weight: 800; }
 #parc-body .panel { margin-bottom: 16px; }
+.who-p { color: #5B3BB5; }
+.who-me { color: #157A3C; font-weight: 700; }
+.fin.resumo td { vertical-align: top; }
+.fin.resumo td strong { display: block; }
+.steps { margin: 0; padding-left: 0; list-style: none; font-size: 12px; line-height: 1.55; min-width: 360px; text-align: left; }
+.steps li.is-past { opacity: .6; }
+.steps li.is-now { background: #FFF4E0; border-radius: 6px; padding: 0 4px; }
+.td-steps { text-align: left !important; }
+#parc-body .panel__head--pad { align-items: flex-start; gap: 12px; }
+.fin.resumo tfoot td { position: static; }
+.steps { min-width: 330px; }
