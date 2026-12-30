@@ -182,6 +182,20 @@
     });
   });
 
+  /* Link direto para uma parte da página (sitelinks): fotos e letra carregam depois e tiram
+     o bloco do lugar, então reposiciona por alguns instantes, a menos que a pessoa já tenha rolado */
+  (function () {
+    var alvo = null;
+    try { alvo = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch (e) { /* endereço inválido */ }
+    if (!alvo || !window.ResizeObserver) return;
+    var ro = new ResizeObserver(ajustar), eventos = ['wheel', 'touchstart', 'keydown', 'mousedown'];
+    function ajustar() { alvo.scrollIntoView({ behavior: 'instant', block: 'start' }); }
+    function parar() { ro.disconnect(); eventos.forEach(function (n) { window.removeEventListener(n, parar); }); }
+    eventos.forEach(function (n) { window.addEventListener(n, parar, { passive: true }); });
+    ro.observe(document.body);
+    window.addEventListener('load', function () { ajustar(); setTimeout(parar, 3000); });
+  })();
+
   /* Ano no rodapé */
   document.querySelectorAll('.js-year').forEach(function (el) { el.textContent = new Date().getFullYear(); });
 })();
