@@ -314,7 +314,7 @@
         el('td', null, [nm, l.corretor ? el('small', { text: '🤝 ' + l.corretor }) : null]),
         el('td', null, [
           el('a', { class: 'wa-link', href: waLink(l.telefone, l.nome), target: '_blank', rel: 'noopener', text: '📱 ' + l.telefone }),
-          el('small', null, [el('a', { class: 'mail', href: 'mailto:' + l.email, text: l.email })])
+          l.email ? el('small', null, [el('a', { class: 'mail', href: 'mailto:' + l.email, text: l.email })]) : null
         ]),
         el('td', null, [el('span', { text: l.tipoPlano || '—' }), l.vidas ? el('small', { text: l.vidas + ' vida(s)' }) : null]),
         el('td', null, originTags(l).length ? originTags(l) : [el('span', { text: '—' })]),

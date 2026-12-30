@@ -23,7 +23,7 @@ export async function onRequestPost({ request, env }) {
   const errors = [];
   if (nome.length < 2) errors.push('Informe seu nome.');
   if (digits.length < 10 || digits.length > 13) errors.push('Informe um telefone com DDD.');
-  if (!EMAIL_RE.test(email)) errors.push('Informe um e-mail válido.');
+  if (email && !EMAIL_RE.test(email)) errors.push('Informe um e-mail válido.');
   if (body.consentimento !== true) errors.push('É preciso autorizar o contato.');
   if (errors.length) return json({ ok: false, error: errors.join(' ') }, 422);
 
