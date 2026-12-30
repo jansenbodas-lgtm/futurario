@@ -7,7 +7,7 @@
   <title>Negócio Fechado · Futura Rio</title>
   <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/admin/admin.css?v=2026-11-26f">
-  <link rel="stylesheet" href="/negociofechado/fin.css?v=2026-12-30c">
+  <link rel="stylesheet" href="/negociofechado/fin.css?v=2026-12-30d">
 </head>
 <body>
 
@@ -111,6 +111,20 @@
           <h2>Corretores parceiros</h2>
           <p class="muted">Contratos que vieram de parceiros. Em cada mês: <strong>você recebe</strong> da operadora, <strong>repassa</strong> ao parceiro (regra em “Regras de comissão › Parceiros”) e o que <strong>fica para você</strong>. O repasse sai no mesmo mês em que você recebe a parcela. Clique no ○ para marcar o repasse como pago.</p>
         </div>
+      </div>
+    </section>
+    <section class="panel only-parc rel-parc" hidden>
+      <div class="panel__head">
+        <div>
+          <h2>📄 Relatório do parceiro (para entregar ao corretor)</h2>
+          <p class="muted">Tudo o que o parceiro <strong>recebeu</strong> (repasses marcados com ✓) no período, um cliente por linha: % total, valor da venda, imposto e valor líquido. Abre pronto para salvar em PDF.</p>
+        </div>
+      </div>
+      <div class="rel-parc__form">
+        <label>Parceiro<select id="rp-nome"></select></label>
+        <label>De<input type="month" id="rp-de"></label>
+        <label>Até<input type="month" id="rp-ate"></label>
+        <button type="button" class="btn btn--primary btn--auto" id="rp-go">Gerar relatório em PDF</button>
       </div>
     </section>
     <div class="only-parc" id="parc-body" hidden></div>
@@ -237,6 +251,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="/admin/benef.js?v=2026-11-26f" defer></script>
-<script src="/negociofechado/fin.js?v=2026-12-30c" defer></script>
+<script src="/negociofechado/fin.js?v=2026-12-30d" defer></script>
 </body>
 </html>

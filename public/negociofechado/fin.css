@@ -200,3 +200,6 @@ tfoot .f-fica td { font-weight: 800; }
 .fin.resumo tfoot td { position: static; }
 .steps { min-width: 330px; }
 .parc-imp { display: flex; gap: 12px; flex-wrap: wrap; margin: 6px 0; } .parc-imp label { flex: 1 1 200px; }
+.rel-parc__form { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; padding: 0 0 4px; }
+.rel-parc__form label { flex: 0 1 200px; }
+.rel-parc__form label { display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: 13px; }

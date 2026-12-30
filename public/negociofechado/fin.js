@@ -711,6 +711,7 @@
       return c.corretor && corrOk(c) && (!tipo || c.tipoPessoa === tipo) && (!op || c.operadora === op) && (!st || q || c.status === st) && (!q || matches(c, q));
     });
     var ms = months(), n0 = nowIdx(), box = $('parc-body'); box.textContent = '';
+    fillRelParc();
     var mesRep = 0, mesPago = 0, prox12 = 0, sua12 = 0, vitMes = 0;
     list.forEach(function (c) {
       var x = repasseAt(c, n0); if (x) { mesRep += x.liq; if (x.pago) mesPago += x.liq; }
@@ -854,6 +855,67 @@
       el('div', { class: 'panel__head panel__head--pad' }, [el('h2', { text: '🤝 ' + nome + ' · mês a mês' }), el('span', { class: 'muted', text: 'Clique no ○ para marcar o repasse como pago' })]),
       el('div', { class: 'table-wrap fin-wrap' }, [t])
     ]);
+  }
+
+  /* ---------- relatório do período para o parceiro (um cliente por linha, só o que foi pago) ---------- */
+  (function () {
+    var y = new Date().getFullYear();
+    $('rp-de').value = y + '-01'; $('rp-ate').value = y + '-12';
+    $('rp-go').addEventListener('click', function () {
+      var nome = $('rp-nome').value, de = $('rp-de').value, ate = $('rp-ate').value;
+      if (!nome) return toast('Escolha o parceiro');
+      if (!de || !ate || de > ate) return toast('Confira o período');
+      relatorioParceiro(nome, idxOf(de), idxOf(ate));
+    });
+  })();
+  function fillRelParc() {
+    var s = $('rp-nome'), cur = s.value, nomes = [];
+    state.contratos.forEach(function (c) { if (c.corretor && nomes.indexOf(c.corretor) === -1) nomes.push(c.corretor); });
+    parc().nomes.forEach(function (n) { if (nomes.indexOf(n) === -1) nomes.push(n); });
+    s.textContent = '';
+    nomes.forEach(function (n) { s.appendChild(el('option', { value: n, text: n })); });
+    if (cur) s.value = cur;
+  }
+  function relatorioParceiro(nome, de, ate) {
+    var imp = impParc(nome), linhas = [], T = { p: 0, b: 0, i: 0, l: 0 };
+    state.contratos.forEach(function (c) {
+      if (c.corretor !== nome) return;
+      var L = { c: c, p: 0, b: 0, l: 0, n: [] };
+      for (var mi = de; mi <= ate; mi++) {
+        var x = repasseAt(c, mi);
+        if (!x || !x.pago) continue;
+        L.p += x.p; L.b += x.v; L.l += x.liq; L.n.push('P' + x.n);
+      }
+      if (L.b > 0) linhas.push(L);
+    });
+    if (!linhas.length) { toast('Nenhum repasse pago ao ' + nome + ' nesse período'); return; }
+    linhas.sort(function (a, b) { return cli(a.c.nome).localeCompare(cli(b.c.nome)); });
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]; }); }
+    function cli(n) { return String(n).replace(/\s*\((mario|mário|aldo)\)\s*/ig, ' ').trim(); }
+    function mes(i) { return MESES[i % 12] + '/' + Math.floor(i / 12); }
+    var rows = linhas.map(function (L) {
+      T.p += L.p; T.b += L.b; T.l += L.l;
+      return '<tr><td>' + esc(cli(L.c.nome)) + '</td><td>' + esc(L.c.operadora) + '</td><td class="n">' + esc(pct(Math.round(L.p * 100) / 100)) + '%</td><td class="n">' + esc(money(L.c.valor)) + '</td><td class="n">' + esc(money(L.b)) + '</td><td class="n">' + (imp ? '−' + esc(money(L.b - L.l)) : '—') + '</td><td class="n v">' + esc(money(L.l)) + '</td></tr>';
+    }).join('');
+    T.i = T.b - T.l;
+    var periodo = de === ate ? mes(de) : mes(de) + ' a ' + mes(ate);
+    var html = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Comissões recebidas · ' + esc(nome) + ' · ' + esc(periodo) + '</title><style>' +
+      'body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#1B2B4B;margin:32px;max-width:900px}h1{font-size:22px;margin:0 0 4px}p{color:#5B6B85;margin:0 0 18px}' +
+      '.k{display:flex;gap:12px;margin:0 0 20px}.k div{border:1px solid #DCE3EE;border-radius:12px;padding:10px 14px;flex:1}.k b{display:block;font-size:20px}.k .main{border-color:#1E7B45;background:#F1FAF4}' +
+      'table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:8px;border-bottom:1px solid #E7ECF3}th{background:#F3F6FB;font-size:11px;text-transform:uppercase;letter-spacing:.04em}.n{text-align:right;white-space:nowrap}td.v{font-weight:800;color:#1E7B45}tfoot td{font-weight:800;background:#F3F6FB;border-top:2px solid #DCE3EE}' +
+      '.ass{margin-top:48px;display:flex;gap:48px}.ass div{flex:1;border-top:1px solid #1B2B4B;padding-top:6px;font-size:12px;color:#5B6B85}' +
+      'button{margin-top:18px;padding:9px 16px;border-radius:10px;border:0;background:#1F3B73;color:#fff;font-weight:700;cursor:pointer}@media print{button{display:none}body{margin:12mm}}</style></head><body>' +
+      '<h1>Comissões recebidas · ' + esc(nome) + '</h1><p>Futura Rio Corretora · período: <b>' + esc(periodo) + '</b> · emitido em ' + esc(new Date().toLocaleDateString('pt-BR')) + '. Valores pagos ao corretor parceiro' + (imp ? ', já descontado o imposto de ' + esc(pct(imp)) + '%' : '') + '.</p>' +
+      '<div class="k"><div><b>' + linhas.length + '</b>Clientes</div><div><b>' + esc(money(T.b)) + '</b>Valor das vendas (comissão bruta)</div>' + (imp ? '<div><b>−' + esc(money(T.i)) + '</b>Imposto (' + esc(pct(imp)) + '%)</div>' : '') + '<div class="main"><b>' + esc(money(T.l)) + '</b>Total recebido (líquido)</div></div>' +
+      '<table><thead><tr><th>Cliente</th><th>Operadora</th><th class="n">% recebido</th><th class="n">Mensalidade</th><th class="n">Valor da venda</th><th class="n">Imposto' + (imp ? ' (' + esc(pct(imp)) + '%)' : '') + '</th><th class="n">Recebido líquido</th></tr></thead><tbody>' + rows + '</tbody>' +
+      '<tfoot><tr><td colspan="4">Total</td><td class="n">' + esc(money(T.b)) + '</td><td class="n">' + (imp ? '−' + esc(money(T.i)) : '—') + '</td><td class="n">' + esc(money(T.l)) + '</td></tr></tfoot></table>' +
+      '<p style="margin-top:14px;font-size:12px">% recebido = soma das parcelas de comissão pagas no período sobre a mensalidade do contrato.</p>' +
+      '<div class="ass"><div>Futura Rio Corretora</div><div>' + esc(nome) + '</div></div>' +
+      '<button onclick="window.print()">Imprimir / salvar PDF</button></body></html>';
+    var w = window.open('', '_blank');
+    if (!w) { toast('Libere pop-ups para abrir o relatório'); return; }
+    w.document.open(); w.document.write(html); w.document.close();
+    setTimeout(function () { try { w.focus(); w.print(); } catch (e) { /* ok */ } }, 400);
   }
 
   /** Extrato para enviar ao parceiro: só o que ele recebe (sem os valores da corretora) */
