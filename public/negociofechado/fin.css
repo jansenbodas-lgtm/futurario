@@ -199,3 +199,4 @@ tfoot .f-fica td { font-weight: 800; }
 #parc-body .panel__head--pad { align-items: flex-start; gap: 12px; }
 .fin.resumo tfoot td { position: static; }
 .steps { min-width: 330px; }
+.parc-imp { display: flex; gap: 12px; flex-wrap: wrap; margin: 6px 0; } .parc-imp label { flex: 1 1 200px; }

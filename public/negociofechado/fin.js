@@ -136,7 +136,10 @@
   }
 
   /* ---------- corretores parceiros ---------- */
-  function parc() { var P = state.regras.PARC || {}; return { nomes: P.nomes || [], regras: P.regras || {} }; }
+  function parc() { var P = state.regras.PARC || {}; return { nomes: P.nomes || [], regras: P.regras || {}, impostos: P.impostos || {} }; }
+  function impParc(nome) { return Number(parc().impostos[nome]) || 0; }
+  /** "R$ 1.921,86 → pagar R$ 1.720,06" quando o parceiro tem imposto descontado */
+  function repTxt(bruto, liq, imp) { return money(bruto) + (imp ? ' → pagar ' + money(liq) : ''); }
   function parcRule(c) { return c.corretor ? (parc().regras[c.operadora] || null) : null; }
   /** Repasse ao parceiro num mês: só nas parcelas, % do valor mensal, no mesmo mês em que a parcela é recebida */
   function repasseAt(c, mi) {
@@ -144,7 +147,8 @@
     var a = grossAt(c, mi), r = parcRule(c);
     if (!a || a.kind !== 'p' || !r || a.n > r.length || !r[a.n - 1]) return null;
     var rp = c.repasses && c.repasses[ymOf(mi)];
-    return { v: r2(c.valor * r[a.n - 1] / 100), n: a.n, p: r[a.n - 1], pago: !!(rp && rp.pago) };
+    var v = r2(c.valor * r[a.n - 1] / 100), imp = impParc(c.corretor);
+    return { v: v, liq: r2(v * (1 - imp / 100)), imp: imp, n: a.n, p: r[a.n - 1], pago: !!(rp && rp.pago) };
   }
   function corrOk(c) {
     var f = $('f-corr') ? $('f-corr').value : '';
@@ -464,7 +468,7 @@
       [money(sumMonths(list, n0 + 1, 3)), 'Próximos 3 meses'],
       [money(sumMonths(list, n0, 12)), 'Próximos 12 meses'],
       [money(vitRec), 'Vitalício recorrente / mês'],
-      (function () { var t = 0; list.forEach(function (c) { var x = repasseAt(c, n0); if (x) t += x.v; }); return t ? [money(t), 'Repasse a parceiros em ' + labelOf(n0)] : null; })(),
+      (function () { var t = 0; list.forEach(function (c) { var x = repasseAt(c, n0); if (x) t += x.liq; }); return t ? [money(t), 'A pagar a parceiros em ' + labelOf(n0) + ' (já sem imposto)'] : null; })(),
       [String(list.filter(function (c) { return c.status === 'ativo'; }).length), 'Contratos ativos']
     ];
     var ul = $('kpis'); ul.textContent = '';
@@ -650,7 +654,7 @@
         }
         td.appendChild(wrap);
         var rpx = repasseAt(c, mi);
-        if (rpx) td.appendChild(el('span', { class: 'rep' + (rpx.pago ? ' is-pago' : ''), title: 'Repasse ao parceiro (' + pct(rpx.p) + '% do mensal)' + (rpx.pago ? ' · pago' : ''), text: '→ ' + c.corretor + ' ' + money(rpx.v) + (rpx.pago ? ' ✓' : '') }));
+        if (rpx) td.appendChild(el('span', { class: 'rep' + (rpx.pago ? ' is-pago' : ''), title: 'Repasse ao parceiro (' + pct(rpx.p) + '% do mensal)' + (rpx.pago ? ' · pago' : ''), text: '→ ' + c.corretor + ' ' + repTxt(rpx.v, rpx.liq, rpx.imp) + (rpx.pago ? ' ✓' : '') }));
         tr.appendChild(td);
       });
       tb.appendChild(tr);
@@ -664,8 +668,8 @@
       var f3 = el('tr', { class: 'f-rep' }, [el('td', { class: 'c-name', text: 'Repasse a parceiros' })]);
       var f4 = el('tr', { class: 'f-fica' }, [el('td', { class: 'c-name', text: 'Fica para você (previsto − repasse)' })]);
       ms.forEach(function (mi, i) {
-        var rp = 0; list.forEach(function (c) { var x = repasseAt(c, mi); if (x) rp += x.v; });
-        f3.appendChild(el('td', { text: rp ? money(rp) : '—' }));
+        var rp = 0, rl = 0; list.forEach(function (c) { var x = repasseAt(c, mi); if (x) { rp += x.v; rl += x.liq; } });
+        f3.appendChild(el('td', { text: rp ? money(rp) + (rl < rp - 0.004 ? ' (pagar ' + money(rl) + ')' : '') : '—' }));
         f4.appendChild(el('td', { text: money(totals[i].t - rp) }));
       });
       foot.push(f3, f4);
@@ -683,15 +687,15 @@
   /** Resumo de um contrato de parceiro: parcela a parcela, quanto vem da operadora, quanto vai ao parceiro e quanto fica para você */
   function resumoParc(c) {
     var s = sched(c); if (!s) return null;
-    var r = ruleOf(c), rows = [], t = { op: 0, rep: 0, repPago: 0, sua: 0, suaRec: 0, pOp: 0, pRep: 0 };
+    var r = ruleOf(c), rows = [], t = { op: 0, rep: 0, repPago: 0, liq: 0, liqPago: 0, sua: 0, suaRec: 0, pOp: 0, pRep: 0 };
     for (var n = 1; n <= s.total; n++) {
       var mi = s.m[n], a = amountAt(c, mi);
       if (!a || a.kind !== 'p') continue;
       var pg = c.pagamentos && c.pagamentos[ymOf(mi)], paid = !!(pg && pg.recebido);
-      var op = paid ? pgVal(c, pg, a) : a.v, x = repasseAt(c, mi), rep = x ? x.v : 0;
+      var op = paid ? pgVal(c, pg, a) : a.v, x = repasseAt(c, mi), rep = x ? x.v : 0, liq = x ? x.liq : 0;
       var pOp = r && n <= s.N ? r.parcelas[n - 1] : null, pRep = x ? x.p : 0;
-      rows.push({ n: n, mi: mi, op: op, paid: paid, rep: rep, repPago: !!(x && x.pago), sua: op - rep, pOp: pOp, pRep: pRep });
-      t.op += op; t.rep += rep; if (x && x.pago) t.repPago += rep; t.sua += op - rep; if (paid) t.suaRec += op - rep;
+      rows.push({ n: n, mi: mi, op: op, paid: paid, rep: rep, liq: liq, imp: x ? x.imp : 0, repPago: !!(x && x.pago), sua: op - rep, pOp: pOp, pRep: pRep });
+      t.op += op; t.rep += rep; t.liq += liq; if (x && x.pago) { t.repPago += rep; t.liqPago += liq; } t.sua += op - rep; if (paid) t.suaRec += op - rep;
       if (pOp != null) t.pOp += pOp; t.pRep += pRep;
     }
     var vMi = Math.max(s.vitStart, nowIdx()), va = amountAt(c, vMi);
@@ -709,19 +713,19 @@
     var ms = months(), n0 = nowIdx(), box = $('parc-body'); box.textContent = '';
     var mesRep = 0, mesPago = 0, prox12 = 0, sua12 = 0, vitMes = 0;
     list.forEach(function (c) {
-      var x = repasseAt(c, n0); if (x) { mesRep += x.v; if (x.pago) mesPago += x.v; }
+      var x = repasseAt(c, n0); if (x) { mesRep += x.liq; if (x.pago) mesPago += x.liq; }
       for (var i = 0; i < 12; i++) {
         var y = repasseAt(c, n0 + i), a = amountAt(c, n0 + i);
-        if (y && !y.pago) prox12 += y.v;
+        if (y && !y.pago) prox12 += y.liq;
         if (a) sua12 += a.v - (y ? y.v : 0);
       }
       var rs = resumoParc(c); if (rs && rs.vit && c.status === 'ativo') vitMes += rs.vit.v;
     });
     var atras = [];
-    list.forEach(function (c) { for (var mi = n0 - 24; mi < n0; mi++) { var x = repasseAt(c, mi); if (x && !x.pago) atras.push(x.v); } });
+    list.forEach(function (c) { for (var mi = n0 - 24; mi < n0; mi++) { var x = repasseAt(c, mi); if (x && !x.pago) atras.push(x.liq); } });
     var items = [
-      [money(mesRep - mesPago), 'Falta repassar em ' + labelOf(n0) + (mesPago ? ' (já pago ' + money(mesPago) + ')' : '')],
-      [money(prox12), 'Parceiros vão receber nos próximos 12 meses'],
+      [money(mesRep - mesPago), 'Falta pagar aos parceiros em ' + labelOf(n0) + ' (já sem imposto)' + (mesPago ? ' · já pago ' + money(mesPago) : '')],
+      [money(prox12), 'Parceiros vão receber nos próximos 12 meses (já sem imposto)'],
       [money(sua12), 'Sua parte das vendas de parceiros nos próximos 12 meses'],
       [money(vitMes), 'Seu vitalício das vendas de parceiros / mês'],
       [String(list.filter(function (c) { return c.status === 'ativo'; }).length), 'Contratos de parceiros ativos']
@@ -748,7 +752,7 @@
   function resumoTable(nome, cs, n0) {
     var t = el('table', { class: 'fin parc resumo' });
     t.appendChild(el('thead', null, [el('tr', null, ['Contrato', 'Parcela a parcela', 'Operadora paga (parcelas)', 'Repasse ao ' + nome, 'Sua parte (parcelas)', 'Seu vitalício'].map(function (h, i) { return el('th', { class: i === 0 ? 'c-name' : '', text: h }); }))]));
-    var tb = el('tbody'), T = { op: 0, rep: 0, repPago: 0, sua: 0, suaRec: 0, vit: 0 };
+    var tb = el('tbody'), T = { op: 0, rep: 0, repPago: 0, liq: 0, liqPago: 0, sua: 0, suaRec: 0, vit: 0 };
     cs.forEach(function (c) {
       var rs = resumoParc(c);
       var nm = el('button', { type: 'button', class: 'cname', text: c.nome });
@@ -761,7 +765,7 @@
       if (!rs) { tb.appendChild(el('tr', null, [first, el('td', { colspan: '5', text: '⚠ ' + (problemOf(c) || 'sem dados') })])); return; }
       var steps = el('ol', { class: 'steps' });
       rs.rows.forEach(function (x) {
-        var who = x.rep ? nome + ' ' + money(x.rep) + (x.repPago ? ' ✓' : '') : '';
+        var who = x.rep ? nome + ' ' + repTxt(x.rep, x.liq, x.imp) + (x.repPago ? ' ✓' : '') : '';
         var mine = 'você ' + (x.sua < -0.004 ? '−' + money(-x.sua) : money(Math.max(0, x.sua)));
         steps.appendChild(el('li', { class: x.mi < n0 ? 'is-past' : (x.mi === n0 ? 'is-now' : '') }, [
           el('b', { text: 'P' + x.n + ' ' + labelOf(x.mi) }),
@@ -772,12 +776,12 @@
         ]));
       });
       if (rs.vit) steps.appendChild(el('li', null, [el('b', { text: 'Vitalício' }), ' a partir de ' + labelOf(rs.vit.desde) + ': ', el('span', { class: 'who-me', text: 'você ' + money(rs.vit.v) + '/mês' + (isFinite(rs.vit.ate) ? ' até ' + labelOf(rs.vit.ate) : '') })]));
-      T.op += rs.t.op; T.rep += rs.t.rep; T.repPago += rs.t.repPago; T.sua += rs.t.sua; T.suaRec += rs.t.suaRec; if (rs.vit && c.status === 'ativo') T.vit += rs.vit.v;
+      T.op += rs.t.op; T.rep += rs.t.rep; T.repPago += rs.t.repPago; T.liq += rs.t.liq; T.liqPago += rs.t.liqPago; T.sua += rs.t.sua; T.suaRec += rs.t.suaRec; if (rs.vit && c.status === 'ativo') T.vit += rs.vit.v;
       tb.appendChild(el('tr', { class: c.status === 'cancelado' ? 'row-cancel' : '' }, [
         first,
         el('td', { class: 'td-steps' }, [steps]),
         el('td', null, [el('strong', { text: money(rs.t.op) }), el('span', { class: 'cmeta', text: rs.t.pOp ? pctTxt(rs.t.pOp) + ' do mensal' : '' })]),
-        el('td', null, [el('strong', { class: 'who-p', text: money(rs.t.rep) }), el('span', { class: 'cmeta', text: (rs.t.pRep ? pctTxt(rs.t.pRep) + ' · ' : '') + (rs.t.rep - rs.t.repPago > 0.004 ? 'falta pagar ' + money(rs.t.rep - rs.t.repPago) : 'tudo pago ✓') })]),
+        el('td', null, [el('strong', { class: 'who-p', text: money(rs.t.rep) }), el('span', { class: 'cmeta', text: (rs.t.pRep ? pctTxt(rs.t.pRep) + ' · ' : '') + (impParc(nome) ? 'pagar ' + money(rs.t.liq) + ' (−' + pct(impParc(nome)) + '% imposto) · ' : '') + (rs.t.liq - rs.t.liqPago > 0.004 ? 'falta pagar ' + money(rs.t.liq - rs.t.liqPago) : 'tudo pago ✓') })]),
         el('td', null, [el('strong', { class: 'who-me', text: money(rs.t.sua) }), el('span', { class: 'cmeta', text: (rs.t.pOp ? pctTxt(rs.t.pOp - rs.t.pRep) + ' · ' : '') + (rs.t.sua - rs.t.suaRec > 0.004 ? 'a receber ' + money(rs.t.sua - rs.t.suaRec) : 'tudo recebido ✓') })]),
         el('td', null, rs.vit ? [el('strong', { class: 'who-me', text: money(rs.vit.v) + '/mês' }), el('span', { class: 'cmeta', text: 'de ' + labelOf(rs.vit.desde) + (isFinite(rs.vit.ate) ? ' a ' + labelOf(rs.vit.ate) + ' ≈ ' + money(rs.vit.v * (rs.vit.ate - Math.max(rs.vit.desde, n0) + 1)) + ' ainda' : ' em diante') })] : [el('span', { class: 'dash', text: '—' })])
       ]));
@@ -786,7 +790,7 @@
     t.appendChild(el('tfoot', null, [el('tr', null, [
       el('td', { class: 'c-name', text: 'Total ' + nome }), el('td', { text: '' }),
       el('td', { text: money(T.op) }),
-      el('td', { text: money(T.rep) + (T.rep - T.repPago > 0.004 ? ' (falta ' + money(T.rep - T.repPago) + ')' : ' ✓') }),
+      el('td', { text: repTxt(T.rep, T.liq, impParc(nome)) + (T.liq - T.liqPago > 0.004 ? ' (falta pagar ' + money(T.liq - T.liqPago) + ')' : ' ✓') }),
       el('td', { text: money(T.sua) + (T.sua - T.suaRec > 0.004 ? ' (a receber ' + money(T.sua - T.suaRec) + ')' : '') }),
       el('td', { text: T.vit ? money(T.vit) + '/mês' : '—' })
     ])]));
@@ -803,7 +807,7 @@
 
   /** Tabela 2: mês a mês — sua parte e o repasse (com ✓ de pago) */
   function mesesTable(nome, cs, ms, n0) {
-    var tot = ms.map(function () { return { op: 0, rep: 0, pago: 0 }; });
+    var tot = ms.map(function () { return { op: 0, rep: 0, liq: 0, pago: 0 }; });
     var t = el('table', { class: 'fin parc' });
     var head = el('tr', null, [el('th', { class: 'c-name', text: 'Contrato' })]);
     ms.forEach(function (mi) { head.appendChild(el('th', { class: mi === n0 ? 'is-now' : '', text: labelOf(mi) })); });
@@ -822,8 +826,8 @@
         var sua = opv - (x ? x.v : 0);
         td.appendChild(el('span', { class: 'pv who-me' + (paid ? ' is-paid' : ''), title: 'Operadora paga ' + money(opv) + (paid ? ' (recebido)' : ' (previsto)'), text: 'Você ' + money(sua) + (paid ? ' ✓' : '') }));
         if (x) {
-          tot[i].rep += x.v; if (x.pago) tot[i].pago += x.v;
-          var b = el('button', { type: 'button', class: 'rep rep--btn' + (x.pago ? ' is-pago' : (mi < n0 ? ' is-late' : '')), title: x.pago ? 'Repasse pago · clique para desmarcar' : 'Marcar repasse como pago', text: (x.pago ? '✓ ' : '○ ') + nome + ' ' + money(x.v) + ' (P' + x.n + ')' });
+          tot[i].rep += x.v; tot[i].liq += x.liq; if (x.pago) tot[i].pago += x.liq;
+          var b = el('button', { type: 'button', class: 'rep rep--btn' + (x.pago ? ' is-pago' : (mi < n0 ? ' is-late' : '')), title: x.pago ? 'Repasse pago · clique para desmarcar' : 'Marcar repasse como pago', text: (x.pago ? '✓ ' : '○ ') + nome + ' ' + repTxt(x.v, x.liq, x.imp) + ' (P' + x.n + ')' });
           (function (c, mi, pago) { b.addEventListener('click', function () {
             patchContract(c, { repasse: { mes: ymOf(mi), pago: !pago } }, pago ? 'Repasse desmarcado' : 'Repasse marcado como pago');
           }); })(c, mi, x.pago);
@@ -837,12 +841,15 @@
     var f1 = el('tr', null, [el('td', { class: 'c-name', text: 'Operadora paga' })]);
     var f2 = el('tr', { class: 'f-rep' }, [el('td', { class: 'c-name', text: 'Repasse ao ' + nome })]);
     var f3 = el('tr', { class: 'f-fica' }, [el('td', { class: 'c-name', text: 'Sua parte' })]);
+    var impN = impParc(nome);
+    var f2b = el('tr', { class: 'f-rep' }, [el('td', { class: 'c-name', text: 'A pagar ao ' + nome + (impN ? ' (−' + pct(impN) + '% imposto)' : '') })]);
     tot.forEach(function (x) {
       f1.appendChild(el('td', { text: x.op ? money(x.op) : '—' }));
-      f2.appendChild(el('td', { text: x.rep ? money(x.rep) + (x.pago && x.pago < x.rep - 0.004 ? ' (pago ' + money(x.pago) + ')' : (x.pago ? ' ✓' : '')) : '—' }));
+      f2.appendChild(el('td', { text: x.rep ? money(x.rep) : '—' }));
+      f2b.appendChild(el('td', { text: x.liq ? money(x.liq) + (x.pago && x.pago < x.liq - 0.004 ? ' (pago ' + money(x.pago) + ')' : (x.pago ? ' ✓' : '')) : '—' }));
       f3.appendChild(el('td', { text: x.op || x.rep ? money(x.op - x.rep) : '—' }));
     });
-    t.appendChild(stickFoot(el('tfoot', null, [f1, f2, f3])));
+    t.appendChild(stickFoot(el('tfoot', null, impN ? [f1, f2, f2b, f3] : [f1, f2, f3])));
     return el('section', { class: 'panel panel--flush' }, [
       el('div', { class: 'panel__head panel__head--pad' }, [el('h2', { text: '🤝 ' + nome + ' · mês a mês' }), el('span', { class: 'muted', text: 'Clique no ○ para marcar o repasse como pago' })]),
       el('div', { class: 'table-wrap fin-wrap' }, [t])
@@ -857,14 +864,14 @@
       rs.rows.forEach(function (x) {
         if (!x.rep) return;
         linhas.push({ c: c, x: x });
-        if (x.repPago) pago += x.rep; else { falta += x.rep; futuro[x.mi] = (futuro[x.mi] || 0) + x.rep; }
+        if (x.repPago) pago += x.liq; else { falta += x.liq; futuro[x.mi] = (futuro[x.mi] || 0) + x.liq; }
       });
     });
     linhas.sort(function (a, b) { return a.x.mi - b.x.mi || a.c.nome.localeCompare(b.c.nome); });
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]; }); }
     function cli(n) { return String(n).replace(/\s*\((mario|mário|aldo)\)\s*/ig, ' ').trim(); }
     var rows = linhas.map(function (l) {
-      return '<tr class="' + (l.x.repPago ? 'ok' : '') + '"><td>' + esc(labelOf(l.x.mi)) + '</td><td>' + esc(cli(l.c.nome)) + '</td><td>' + esc(l.c.operadora) + '</td><td>P' + l.x.n + '</td><td>' + esc(pctTxt(l.x.pRep)) + ' de ' + esc(money(l.c.valor)) + '</td><td class="v">' + esc(money(l.x.rep)) + '</td><td>' + (l.x.repPago ? 'Pago ✓' : (l.x.mi < n0 ? 'A pagar (atrasado)' : 'A pagar')) + '</td></tr>';
+      return '<tr class="' + (l.x.repPago ? 'ok' : '') + '"><td>' + esc(labelOf(l.x.mi)) + '</td><td>' + esc(cli(l.c.nome)) + '</td><td>' + esc(l.c.operadora) + '</td><td>P' + l.x.n + '</td><td>' + esc(pctTxt(l.x.pRep)) + ' de ' + esc(money(l.c.valor)) + '</td><td>' + esc(money(l.x.rep)) + '</td><td>' + (l.x.imp ? '−' + esc(money(l.x.rep - l.x.liq)) : '—') + '</td><td class="v">' + esc(money(l.x.liq)) + '</td><td>' + (l.x.repPago ? 'Pago ✓' : (l.x.mi < n0 ? 'A pagar (atrasado)' : 'A pagar')) + '</td></tr>';
     }).join('');
     var prox = Object.keys(futuro).map(Number).sort(function (a, b) { return a - b; }).map(function (mi) { return '<li><b>' + esc(labelOf(mi)) + ':</b> ' + esc(money(futuro[mi])) + '</li>'; }).join('');
     var html = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Extrato de comissões · ' + esc(nome) + '</title><style>' +
@@ -872,10 +879,10 @@
       '.k{display:flex;gap:12px;margin:0 0 18px}.k div{border:1px solid #DCE3EE;border-radius:12px;padding:10px 14px;flex:1}.k b{display:block;font-size:20px}' +
       'table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid #E7ECF3}th{background:#F3F6FB;font-size:11px;text-transform:uppercase;letter-spacing:.04em}td.v{font-weight:700;white-space:nowrap}tr.ok td{color:#1E7B45}' +
       'ul{padding-left:18px}button{margin-top:18px;padding:9px 16px;border-radius:10px;border:0;background:#1F3B73;color:#fff;font-weight:700;cursor:pointer}@media print{button{display:none}body{margin:12mm}}</style></head><body>' +
-      '<h1>Extrato de comissões · ' + esc(nome) + '</h1><p>Futura Rio Corretora · emitido em ' + esc(new Date().toLocaleDateString('pt-BR')) + '. O repasse é pago no mesmo mês em que a operadora paga a parcela.</p>' +
+      '<h1>Extrato de comissões · ' + esc(nome) + '</h1><p>Futura Rio Corretora · emitido em ' + esc(new Date().toLocaleDateString('pt-BR')) + '. O repasse é pago no mesmo mês em que a operadora paga a parcela' + (impParc(nome) ? ', já descontado o imposto de ' + esc(pct(impParc(nome))) + '%' : '') + '.</p>' +
       '<div class="k"><div><b>' + esc(money(pago)) + '</b>Já pago</div><div><b>' + esc(money(falta)) + '</b>A receber</div><div><b>' + linhas.length + '</b>Parcelas</div></div>' +
       (prox ? '<h3>Previsão do que você vai receber</h3><ul>' + prox + '</ul>' : '') +
-      '<h3>Parcela a parcela</h3><table><thead><tr><th>Mês</th><th>Cliente</th><th>Operadora</th><th>Parcela</th><th>Regra</th><th>Valor</th><th>Situação</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<h3>Parcela a parcela</h3><table><thead><tr><th>Mês</th><th>Cliente</th><th>Operadora</th><th>Parcela</th><th>Regra</th><th>Valor da venda</th><th>Imposto' + (impParc(nome) ? ' (' + esc(pct(impParc(nome))) + '%)' : '') + '</th><th>A receber</th><th>Situação</th></tr></thead><tbody>' + rows + '</tbody></table>' +
       '<button onclick="window.print()">Imprimir / salvar PDF</button></body></html>';
     var w = window.open('', '_blank');
     if (!w) { toast('Libere pop-ups para abrir o extrato'); return; }
@@ -1081,7 +1088,7 @@
     for (var k = 0; k < 8; k++) {
       var mi = s0 + k, i = mi - start, a = amountAt(tmp, mi);
       var rx = repasseAt(tmp, mi);
-      ol.appendChild(el('li', { text: labelOf(mi) + ': ' + (a ? money(a.v) + (a.kind === 'p' ? (a.manual ? (a.extra ? ' (P' + a.n + ' extra)' : ' (parcela editada)') : ' (' + pct(r.parcelas[i]) + '%)') : (a.manual ? ' (vitalício editado)' : ' (vitalício ' + pct(r.vitalicio) + '%)')) : '—') + (rx ? ' · repasse ' + d.corretor + ' ' + money(rx.v) : '') }));
+      ol.appendChild(el('li', { text: labelOf(mi) + ': ' + (a ? money(a.v) + (a.kind === 'p' ? (a.manual ? (a.extra ? ' (P' + a.n + ' extra)' : ' (parcela editada)') : ' (' + pct(r.parcelas[i]) + '%)') : (a.manual ? ' (vitalício editado)' : ' (vitalício ' + pct(r.vitalicio) + '%)')) : '—') + (rx ? ' · repasse ' + d.corretor + ' ' + repTxt(rx.v, rx.liq, rx.imp) : '') }));
     }
     box.appendChild(el('strong', { text: 'Previsão de recebimento' }));
     box.appendChild(ol);
@@ -1153,7 +1160,18 @@
     if (isP) {
       draft.PARC = draft.PARC || { nomes: [], regras: {} };
       var ni = $('r-parc-nomes'); ni.value = draft.PARC.nomes.join(', ');
-      ni.onchange = function () { draft.PARC.nomes = ni.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean); };
+      draft.PARC.impostos = draft.PARC.impostos || {};
+      var impBox = $('r-parc-imp');
+      function impRows() {
+        impBox.textContent = '';
+        draft.PARC.nomes.forEach(function (n) {
+          var ii = el('input', { value: draft.PARC.impostos[n] ? String(draft.PARC.impostos[n]).replace('.', ',') : '', placeholder: '0', inputmode: 'decimal', 'aria-label': 'Imposto descontado de ' + n });
+          ii.addEventListener('change', function () { var x = parseFloat(ii.value.replace(',', '.')) || 0; if (x > 0) draft.PARC.impostos[n] = x; else delete draft.PARC.impostos[n]; });
+          impBox.appendChild(el('label', null, ['Imposto descontado do ' + n + ' (%)', ii]));
+        });
+      }
+      impRows();
+      ni.onchange = function () { draft.PARC.nomes = ni.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean); impRows(); };
       var opsP = state.operadoras.slice();
       Object.keys(draft.PARC.regras).forEach(function (o) { if (opsP.indexOf(o) === -1) opsP.push(o); });
       opsP.forEach(function (op) {
